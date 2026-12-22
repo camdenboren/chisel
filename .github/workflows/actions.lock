@@ -23,7 +23,7 @@ workflows:
         - 'actions/setup-node@v7.2.0'
         - 'cachix/cachix-action@v18.0.0'
         - 'cachix/install-nix-action@v32.1.1'
-        - 'cypress-io/github-action@v6.10.9'
+        - 'cypress-io/github-action@v7.4.11'
 dependencies:
     'actions/checkout@v7.0.1':
         ref: 'v7.0.1'
@@ -55,9 +55,9 @@ dependencies:
         commit: 'sha1-f0447bf06aa65bf41cbcb8dc59be1676534b620c'
         owner_id: 36824654
         repo_id: 212301524
-    'cypress-io/github-action@v6.10.9':
-        ref: 'v6.10.9'
-        commit: 'sha1-f790eee7a50d9505912f50c2095510be7de06aa7'
+    'cypress-io/github-action@v7.4.11':
+        ref: 'v7.4.11'
+        commit: 'sha1-0e7f4b3b230a150d0d6fc4ab044a593e2c497601'
         owner_id: 8908513
         repo_id: 219649445
     'docker/build-push-action@v7.4.0':
