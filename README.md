@@ -1,6 +1,3 @@
-<!-- SPDX-FileCopyrightText: Camden Boren -->
-<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-
 <h1 align="center">
     <img src="./front/public/logo.svg" width="100" alt="Logo"><br/>
     chisel
@@ -8,13 +5,13 @@
 
 <div align="center">
     <p>
-        <strong>Biofeedback-driven hypertrophy training.</strong><br/>
+        <strong>Selfhosted web app for biofeedback-driven hypertrophy training.</strong><br/>
         Single-binary PocketBase + Go backend with an embedded shadcn/React frontend.
     </p>
 
 ![Dynamic Badge](https://img.shields.io/github/actions/workflow/status/camdenboren/chisel/build.yaml?branch=main&style=for-the-badge)
+![Dynamic Badge](https://img.shields.io/github/actions/workflow/status/camdenboren/chisel/test.yaml?branch=main&style=for-the-badge&label=Tests)
 ![Static Badge](https://img.shields.io/badge/Powered_by_Nix-grey?logo=nixOS&logoColor=white&logoSize=auto&style=for-the-badge)
-![Static Badge](https://img.shields.io/badge/Docker-ready-blue?logo=docker&logoColor=white&style=for-the-badge)
 
 </div>
 
@@ -24,7 +21,7 @@
 ## Features
 
 - **Workout logging** with automatic targets, exercise menus, notes, progression previews, and summaries.
-- **Biofeedback** (joint pain, soreness, pump, volume) drives set recommendations.
+- **Biofeedback** (joint pain, soreness, pump, effort) drives set recommendations.
 - **Automatic intensity and weekly targets** from starting reps: heavy `<10`, moderate `10–19`, light `20+`; later sets drop 1/2/3 reps respectively.
 - **Configurable progression**: per-goal intra-mesocycle weight ramps and inter-mesocycle jumps, per-exercise increments, intensity techniques, and maintenance muscles.
 - **Mesocycles** of 1–12 weeks (default 5) with configurable compound/isolation RIR ranges and per-set rep autoregulation. The final week is a deload (week 1 sets, half week 1 reps, optional weight cut).
