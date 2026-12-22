@@ -53,12 +53,21 @@ jobs:
           cp -r front/dist back/web/dist
           (cd back && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ../chisel .)
 
+      - name: Start server
+        run: |
+          nohup ./chisel serve --http=127.0.0.1:8090 --dir=/tmp/chisel-ci > /tmp/chisel-server.log 2>&1 &
+          for _ in $(seq 1 120); do
+            if curl --fail --silent http://127.0.0.1:8090/api/app/health > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/chisel-server.log
+          exit 1
+
       - uses: cypress-io/github-action@v7.4.11
         with:
           working-directory: front
           install: false
-          start: ../chisel serve --http=127.0.0.1:8090 --dir=/tmp/chisel-ci
-          wait-on: tcp:127.0.0.1:8090
-          wait-on-timeout: 120
           browser: chrome
           command: npm run test:e2e
