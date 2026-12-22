@@ -13,7 +13,7 @@ let
     src = ../front;
 
     env.CYPRESS_INSTALL_BINARY = "0";
-    npmDepsHash = "sha256-X7P4REHXTMYqRdkC1vXepHp/CjgjArjpR2GhKvzoBCU=";
+    npmDepsHash = "sha256-y0gXBMBckTJGnhhMoJCu6cahzPm20X6IDWRpEOewv7E=";
     installPhase = ''
       runHook preInstall
       mkdir -p $out/lib/${pname}
