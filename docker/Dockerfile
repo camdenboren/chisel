@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Camden Boren
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-FROM docker.io/library/node:24.24-bookworm-slim AS frontend
+FROM docker.io/library/node:26.15-bookworm-slim AS frontend
 WORKDIR /app/front
 COPY front/package.json front/package-lock.json ./
 ENV CYPRESS_INSTALL_BINARY=0
