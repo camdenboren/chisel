@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: Camden Boren
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: dependabot-hashes
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+    paths:
+      - front/package.json
+      - front/package-lock.json
+      - nix/tests/cypress/package.json
+      - nix/tests/cypress/package-lock.json
+      - back/go.mod
+      - back/go.sum
+      - flake.lock
+
+permissions:
+  contents: write
+
+jobs:
+  refresh-hashes:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+
+      - uses: cachix/install-nix-action@v32.1.1
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: cachix/cachix-action@v18.0.0
+        with:
+          name: camdenboren
+          authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
+
+      - name: Refresh Nix dependency hashes
+        run: node script/update-hashes.ts
+
+      - name: Commit refreshed hashes
+        run: |
+          if git diff --quiet -- nix/package.nix nix/tests/support.nix; then
+            echo "Hashes already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add nix/package.nix nix/tests/support.nix
+          git commit -m "chore: refresh Nix dependency hashes"
+          git push origin "HEAD:${{ github.event.pull_request.head.ref }}"

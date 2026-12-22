@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: Camden Boren
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [[ ! -d "$root/front" || ! -d "$root/back" ]]; then
+	dir="$PWD"
+	while [[ "$dir" != "/" && ! -f "$dir/flake.nix" ]]; do
+		dir="$(dirname "$dir")"
+	done
+	root="$dir"
+fi
+cd "$root"
+
+if command -v gofmt >/dev/null 2>&1; then
+	echo "==> gofmt"
+	gofmt -w back
+	(cd back && go mod edit -fmt)
+else
+	echo "warning: gofmt not found" >&2
+fi
+
+if command -v nixfmt >/dev/null 2>&1; then
+	echo "==> nixfmt"
+	nixfmt flake.nix nix/*.nix nix/tests/*.nix
+else
+	echo "warning: nixfmt not found" >&2
+fi
+
+if command -v shfmt >/dev/null 2>&1; then
+	echo "==> shfmt"
+	shfmt -w script
+else
+	echo "warning: shfmt not found" >&2
+fi
+
+if [ -x front/node_modules/.bin/oxfmt ]; then
+	echo "==> oxfmt"
+	(cd front && ./node_modules/.bin/oxfmt --write .)
+	./front/node_modules/.bin/oxfmt --config front/.oxfmtrc.json --write \
+		README.md back/README.md .github/dependabot.yaml .github/workflows/*.yaml \
+		docker/docker-compose.yaml nix/tests/cypress/package.json \
+		script/tsconfig.json script/update-hashes.ts
+else
+	echo "warning: oxfmt not found (run npm install in front/)" >&2
+fi

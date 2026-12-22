@@ -1,0 +1,468 @@
+// SPDX-FileCopyrightText: Camden Boren
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package main
+
+import (
+	"testing"
+)
+
+func TestCalculateSets(t *testing.T) {
+	tests := []struct {
+		name     string
+		sets     int
+		feedback [4]int
+		want     int
+	}{
+		{"perfect feedback adds two sets", 3, [4]int{1, 1, 1, 1}, 5},
+		{"one 4 removes one set", 3, [4]int{4, 2, 2, 1}, 2},
+		{"two 4s remove two sets", 3, [4]int{4, 4, 2, 2}, 1},
+		{"never below one set", 1, [4]int{4, 4, 4, 4}, 1},
+		{"no 4 with two 3s keeps sets", 3, [4]int{3, 3, 2, 1}, 3},
+		{"two 2s and no 3 still adds one", 2, [4]int{2, 2, 1, 1}, 3},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := CalculateSets(tc.sets, tc.feedback); got != tc.want {
+				t.Fatalf("CalculateSets(%d, %v) = %d, want %d", tc.sets, tc.feedback, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestInferIntensityAndWeeklyTargets(t *testing.T) {
+	rdl := builtinExerciseByID["rdl"]
+	ex := MesoExercise{Muscle: rdl.Muscle, RepStart: rdl.RepStart, RepEnd: rdl.RepEnd, Base10RM: rdl.Base10RM, WeightIncrement: rdl.WeightIncrement, IsCompound: rdl.IsCompound}
+	const weeks = 5 // 4 training weeks + deload
+	label, base, inc := InferIntensity(ex, weeks, 7.5)
+	if label != "Heavy" || base != 0.95 {
+		t.Fatalf("RDL intensity = %s/%v, want Heavy/0.95", label, base)
+	}
+	if inc <= 0 {
+		t.Fatalf("expected positive weekly increment")
+	}
+	if got := TargetWeight(ex, 1, weeks, DefaultSettings(), 7.5); got != 175 {
+		t.Fatalf("RDL week 1 weight = %v, want 175", got)
+	}
+	if got := TargetWeight(ex, 4, weeks, DefaultSettings(), 7.5); got != 190 {
+		t.Fatalf("RDL week 4 weight = %v, want 190", got)
+	}
+	if got := TargetWeight(ex, 4, weeks, DefaultSettings(), 5); got != 185 {
+		t.Fatalf("RDL week 4 weight at 5%% ramp = %v, want 185", got)
+	}
+	if got := TargetWeight(ex, 4, weeks, DefaultSettings(), 0); got != 175 {
+		t.Fatalf("RDL week 4 weight at 0%% ramp = %v, want 175", got)
+	}
+	if got := TargetWeight(ex, 5, weeks, DefaultSettings(), 7.5); got != 175 {
+		t.Fatalf("RDL deload weight = %v, want 175", got)
+	}
+	wantReps := []int{6, 7, 8, 9, 3}
+	for i, want := range wantReps {
+		if got := TargetReps(ex, i+1, weeks, DefaultSettings()); got != want {
+			t.Fatalf("RDL week %d reps = %d, want %d", i+1, got, want)
+		}
+	}
+
+	skull := builtinExerciseByID["barbell-skullcrusher"]
+	skullEx := MesoExercise{Muscle: skull.Muscle, RepStart: skull.RepStart, RepEnd: skull.RepEnd, Base10RM: skull.Base10RM, WeightIncrement: skull.WeightIncrement, IsCompound: skull.IsCompound}
+	label, base, _ = InferIntensity(skullEx, weeks, 7.5)
+	if label != "Moderate" || base != 0.65 {
+		t.Fatalf("skullcrusher intensity = %s/%v, want Moderate/0.65", label, base)
+	}
+	lightEx := MesoExercise{RepStart: 20}
+	label, base, _ = InferIntensity(lightEx, weeks, 7.5)
+	if label != "Light" || base != 0.45 {
+		t.Fatalf("20+ rep intensity = %s/%v, want Light/0.45", label, base)
+	}
+	wantSkull := []int{12, 13, 14, 15, 6}
+	for i, want := range wantSkull {
+		if got := TargetReps(skullEx, i+1, weeks, DefaultSettings()); got != want {
+			t.Fatalf("skullcrusher week %d reps = %d, want %d", i+1, got, want)
+		}
+	}
+}
+
+func TestHydrateTargetsAndMaintenance(t *testing.T) {
+	state := DefaultState()
+	state.Settings.MaintenanceMuscles = []string{"Biceps"}
+	m := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name:  "Test",
+		Goal:  "bulk",
+		Units: "lb",
+		Weeks: 4,
+		Days: []DraftDay{{
+			Name: "Monday",
+			MuscleGroups: []DraftMuscleGroup{
+				{Muscle: "Chest", ExerciseID: "flat-barbell-bench-press", Sets: 2},
+				{Muscle: "Biceps", ExerciseID: "preacher-curl", Sets: 2},
+			},
+		}},
+	}, state)
+	if len(m.Days[0].Exercises) != 2 {
+		t.Fatalf("expected 2 exercises, got %d", len(m.Days[0].Exercises))
+	}
+	chest := m.Days[0].Exercises[0]
+	biceps := m.Days[0].Exercises[1]
+	if len(chest.Weeks) != 4 || len(chest.Weeks[3].Sets) != 2 {
+		t.Fatalf("weeks/sets not hydrated: %+v", chest.Weeks)
+	}
+	if chest.Weeks[0].Sets[0].TargetWeight == chest.Weeks[2].Sets[0].TargetWeight {
+		t.Fatalf("chest weight should progress across training weeks")
+	}
+	if chest.Weeks[3].Sets[0].TargetWeight != chest.Weeks[0].Sets[0].TargetWeight {
+		t.Fatalf("chest deload weight should return to week 1")
+	}
+	if biceps.IntensityLabel != "Maintenance" {
+		t.Fatalf("biceps label = %s, want Maintenance", biceps.IntensityLabel)
+	}
+	if biceps.Weeks[0].Sets[0].TargetWeight != biceps.Weeks[3].Sets[0].TargetWeight {
+		t.Fatalf("maintenance muscle weight must stay constant")
+	}
+	if biceps.Weeks[0].Sets[0].TargetReps != biceps.Weeks[2].Sets[0].TargetReps {
+		t.Fatalf("maintenance muscle reps must stay constant during training weeks")
+	}
+	if biceps.Weeks[3].Sets[0].TargetReps != biceps.Weeks[0].Sets[0].TargetReps/2 {
+		t.Fatalf("maintenance muscle deload reps must be half of week 1")
+	}
+}
+
+func TestNextMesocycleProgression(t *testing.T) {
+	state := DefaultState()
+	state.Settings.MaintenanceMuscles = []string{"Calves"}
+	m := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name:  "Base",
+		Goal:  "bulk",
+		Units: "lb",
+		Weeks: 5,
+		Days: []DraftDay{{
+			Name: "Monday",
+			MuscleGroups: []DraftMuscleGroup{
+				{Muscle: "Hamstrings", ExerciseID: "rdl", Sets: 2},
+				{Muscle: "Triceps", ExerciseID: "barbell-skullcrusher", Sets: 2},
+				{Muscle: "Calves", ExerciseID: "calf-machine", Sets: 2},
+			},
+		}},
+	}, state)
+	// Minimal pump + soreness (< 4) => add a set next mesocycle.
+	m.Days[0].Exercises[0].Weeks[3].Feedback = &Biofeedback{Joint: 1, Soreness: 1, Pump: 1, Volume: 1}
+	m.Days[0].Exercises[1].Weeks[3].Feedback = &Biofeedback{Joint: 4, Soreness: 4, Pump: 3, Volume: 4}
+	next := NextMesocycle(m, state.Settings)
+	rdl := next.Days[0].Exercises[0]
+	if rdl.Sets <= m.Days[0].Exercises[0].Sets {
+		t.Fatalf("minimal pump+soreness should increase sets: %d -> %d", m.Days[0].Exercises[0].Sets, rdl.Sets)
+	}
+	if rdl.Base10RM <= m.Days[0].Exercises[0].Base10RM {
+		t.Fatalf("compound base 10RM should increase: %v -> %v", m.Days[0].Exercises[0].Base10RM, rdl.Base10RM)
+	}
+	skull := next.Days[0].Exercises[1]
+	if skull.RepStart != m.Days[0].Exercises[1].RepStart || skull.RepEnd != m.Days[0].Exercises[1].RepEnd {
+		t.Fatalf("isolation weight increase should keep reps: %d-%d -> %d-%d", m.Days[0].Exercises[1].RepStart, m.Days[0].Exercises[1].RepEnd, skull.RepStart, skull.RepEnd)
+	}
+	if skull.Base10RM <= m.Days[0].Exercises[1].Base10RM {
+		t.Fatalf("isolation base 10RM should increase: %v -> %v", m.Days[0].Exercises[1].Base10RM, skull.Base10RM)
+	}
+	if skull.Sets >= m.Days[0].Exercises[1].Sets {
+		t.Fatalf("bad feedback should not add sets: %d -> %d", m.Days[0].Exercises[1].Sets, skull.Sets)
+	}
+	calf := next.Days[0].Exercises[2]
+	if calf.Base10RM != m.Days[0].Exercises[2].Base10RM || calf.Sets != m.Days[0].Exercises[2].Sets {
+		t.Fatalf("maintenance muscle must not change: %+v -> %+v", m.Days[0].Exercises[2], calf)
+	}
+
+	// Maintenance goal jump 0 keeps weights unchanged.
+	state.Settings.Goal = "maintenance"
+	state.Settings.MaintenanceMuscles = []string{}
+	m2 := CreateMesocycleFromDraft(CreateMesocycleRequest{Name: "Maint", Goal: "maintenance", Weeks: 4, Days: []DraftDay{{Name: "Monday", MuscleGroups: []DraftMuscleGroup{{Muscle: "Hamstrings", ExerciseID: "rdl", Sets: 2}}}}}, state)
+	next2 := NextMesocycle(m2, state.Settings)
+	if next2.Days[0].Exercises[0].Base10RM != m2.Days[0].Exercises[0].Base10RM {
+		t.Fatalf("maintenance goal should not increase weight")
+	}
+}
+
+func TestTargetRIRFailureIsDistinctFromZero(t *testing.T) {
+	state := DefaultState()
+	state.Settings.CompoundRIR = RIRRange{Start: 3, End: -1}
+	ex := MesoExercise{IsCompound: true}
+	want := []int{3, 2, 1, -1}
+	for i := range 4 {
+		if got := TargetRIR(ex, i+1, 5, state.Settings); got != want[i] {
+			t.Fatalf("week %d RIR = %d, want %d", i+1, got, want[i])
+		}
+	}
+}
+
+func TestTargetRIRCompoundVsIsolation(t *testing.T) {
+	state := DefaultState()
+	state.Settings.CompoundRIR = RIRRange{Start: 4, End: 1}
+	state.Settings.IsolationRIR = RIRRange{Start: 3, End: 0}
+	compound := MesoExercise{IsCompound: true}
+	isolation := MesoExercise{IsCompound: false}
+	wantCompound := []int{4, 3, 2, 1}
+	wantIsolation := []int{3, 2, 1, 0}
+	for i := range 4 {
+		if got := TargetRIR(compound, i+1, 5, state.Settings); got != wantCompound[i] {
+			t.Fatalf("compound week %d RIR = %d, want %d", i+1, got, wantCompound[i])
+		}
+		if got := TargetRIR(isolation, i+1, 5, state.Settings); got != wantIsolation[i] {
+			t.Fatalf("isolation week %d RIR = %d, want %d", i+1, got, wantIsolation[i])
+		}
+	}
+	m := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name:  "RIR",
+		Weeks: 5,
+		Days: []DraftDay{{
+			Name: "Monday",
+			MuscleGroups: []DraftMuscleGroup{
+				{Muscle: "Chest", ExerciseID: "flat-barbell-bench-press", Sets: 2},
+				{Muscle: "Triceps", ExerciseID: "barbell-skullcrusher", Sets: 2},
+			},
+		}},
+	}, state)
+	if got := m.Days[0].Exercises[0].Weeks[3].Sets[0].TargetRIR; got != 1 {
+		t.Fatalf("compound final target RIR = %d, want 1", got)
+	}
+	if got := m.Days[0].Exercises[1].Weeks[3].Sets[0].TargetRIR; got != 0 {
+		t.Fatalf("isolation final target RIR = %d, want 0", got)
+	}
+}
+
+func TestDraftWeightIncrementAndFourDaySchedule(t *testing.T) {
+	state := DefaultState()
+	m := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name:  "Four Day",
+		Weeks: 4,
+		Days: []DraftDay{
+			{MuscleGroups: []DraftMuscleGroup{{Muscle: "Chest", ExerciseID: "flat-barbell-bench-press", Sets: 2, Base10RM: 200, WeightIncrement: 5}}},
+			{},
+			{},
+			{},
+		},
+	}, state)
+	wantDays := []string{"Monday", "Tuesday", "Thursday", "Friday"}
+	for i, want := range wantDays {
+		if m.Days[i].Name != want {
+			t.Fatalf("day %d name = %q, want %q", i, m.Days[i].Name, want)
+		}
+	}
+	if got := m.Days[0].Exercises[0].WeightIncrement; got != 5 {
+		t.Fatalf("exercise weight increment = %v, want 5", got)
+	}
+	if got := m.Days[0].Exercises[0].Base10RM; got != 200 {
+		t.Fatalf("exercise base 10RM = %v, want 200", got)
+	}
+}
+
+func TestDeloadTargetsAndWeightCut(t *testing.T) {
+	state := DefaultState()
+	makeMeso := func(cut string) Mesocycle {
+		return CreateMesocycleFromDraft(CreateMesocycleRequest{
+			Name:            "Deload",
+			Weeks:           5,
+			DeloadWeightCut: cut,
+			Days: []DraftDay{
+				{Name: "Monday", MuscleGroups: []DraftMuscleGroup{{Muscle: "Chest", ExerciseID: "flat-barbell-bench-press", Sets: 3}}},
+				{Name: "Thursday", MuscleGroups: []DraftMuscleGroup{{Muscle: "Chest", ExerciseID: "flat-barbell-bench-press", Sets: 3}}},
+			},
+		}, state)
+	}
+
+	m := makeMeso("none")
+	ex := m.Days[0].Exercises[0]
+	deload := ex.Weeks[4]
+	if len(deload.Sets) != len(ex.Weeks[0].Sets) {
+		t.Fatalf("deload sets = %d, want week 1 sets %d", len(deload.Sets), len(ex.Weeks[0].Sets))
+	}
+	if got := deload.Sets[0].TargetReps; got != ex.Weeks[0].Sets[0].TargetReps/2 {
+		t.Fatalf("deload reps = %d, want half of week 1 reps %d", got, ex.Weeks[0].Sets[0].TargetReps)
+	}
+	if got := deload.Sets[0].TargetWeight; got != ex.Weeks[0].Sets[0].TargetWeight {
+		t.Fatalf("deload weight = %v, want week 1 weight %v", got, ex.Weeks[0].Sets[0].TargetWeight)
+	}
+
+	// Deload feedback should not affect set recommendations or next-mesocycle feedback.
+	deload.Feedback = &Biofeedback{Joint: 1, Soreness: 1, Pump: 1, Volume: 1}
+	HydrateTargets(&m, state.Settings)
+	if deload.RecommendedSets != 0 {
+		t.Fatalf("deload recommended sets = %d, want 0", deload.RecommendedSets)
+	}
+	if latestFeedback(ex) != nil {
+		t.Fatalf("latestFeedback should ignore the deload week")
+	}
+
+	full := makeMeso("full")
+	fullEx := full.Days[0].Exercises[0]
+	baseWeight := fullEx.Weeks[0].Sets[0].TargetWeight
+	wantHalf := roundToIncrement(baseWeight/2, fullEx.WeightIncrement)
+	for di := range full.Days {
+		if got := full.Days[di].Exercises[0].Weeks[4].Sets[0].TargetWeight; got != wantHalf {
+			t.Fatalf("full cut day %d deload weight = %v, want %v", di, got, wantHalf)
+		}
+	}
+
+	secondHalf := makeMeso("second-half")
+	day0 := secondHalf.Days[0].Exercises[0].Weeks[4].Sets[0].TargetWeight
+	day1 := secondHalf.Days[1].Exercises[0].Weeks[4].Sets[0].TargetWeight
+	if day0 != baseWeight {
+		t.Fatalf("second-half cut first day weight = %v, want %v", day0, baseWeight)
+	}
+	if day1 != wantHalf {
+		t.Fatalf("second-half cut last day weight = %v, want %v", day1, wantHalf)
+	}
+}
+
+func TestRepsAutoregulateFromPreviousWeek(t *testing.T) {
+	state := DefaultState()
+	m := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name:  "Reps",
+		Weeks: 5,
+		Days: []DraftDay{{
+			Name: "Monday",
+			MuscleGroups: []DraftMuscleGroup{{
+				Muscle: "Chest", ExerciseID: "flat-barbell-bench-press", Sets: 2,
+			}},
+		}},
+	}, state)
+	ex := &m.Days[0].Exercises[0]
+	ex.Weeks[0].Sets[0].Reps = 10 // manual override above target
+	HydrateTargets(&m, state.Settings)
+	wantTargets := []int{6, 11, 12, 13, 5}
+	wantReps := []int{10, 11, 12, 13, 5}
+	wantSecondTargets := []int{5, 6, 7, 8, 4}
+	for wi := range wantTargets {
+		if got := ex.Weeks[wi].Sets[0].TargetReps; got != wantTargets[wi] {
+			t.Fatalf("week %d target reps = %d, want %d", wi+1, got, wantTargets[wi])
+		}
+		if got := ex.Weeks[wi].Sets[0].Reps; got != wantReps[wi] {
+			t.Fatalf("week %d reps = %d, want %d", wi+1, got, wantReps[wi])
+		}
+		if got := ex.Weeks[wi].Sets[1].TargetReps; got != wantSecondTargets[wi] {
+			t.Fatalf("week %d second set target reps = %d, want %d", wi+1, got, wantSecondTargets[wi])
+		}
+	}
+}
+
+func TestPerSetRepTargets(t *testing.T) {
+	state := DefaultState()
+	m := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name:  "Set Reps",
+		Weeks: 4,
+		Days: []DraftDay{{
+			Name: "Monday",
+			MuscleGroups: []DraftMuscleGroup{
+				{Muscle: "Chest", ExerciseID: "flat-barbell-bench-press", Sets: 3},
+				{Muscle: "Triceps", ExerciseID: "barbell-skullcrusher", Sets: 3},
+				{Muscle: "Chest", ExerciseID: "flat-barbell-bench-press", Sets: 4, RepStart: 20, RepEnd: 25},
+			},
+		}},
+	}, state)
+	cases := []struct {
+		name string
+		want []int
+	}{
+		{"heavy", []int{6, 5, 4}},
+		{"moderate", []int{12, 10, 8}},
+		{"light", []int{20, 17, 14, 11}},
+	}
+	for i, tc := range cases {
+		sets := m.Days[0].Exercises[i].Weeks[0].Sets
+		if len(sets) != len(tc.want) {
+			t.Fatalf("%s sets = %d, want %d", tc.name, len(sets), len(tc.want))
+		}
+		for si, want := range tc.want {
+			if got := sets[si].TargetReps; got != want {
+				t.Fatalf("%s set %d target reps = %d, want %d", tc.name, si+1, got, want)
+			}
+			if got := sets[si].Reps; got != want {
+				t.Fatalf("%s set %d reps = %d, want %d", tc.name, si+1, got, want)
+			}
+		}
+	}
+}
+
+func TestSecondSetAutoregulatesFromPreviousWeek(t *testing.T) {
+	state := DefaultState()
+	m := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name:  "Second Set Reps",
+		Weeks: 5,
+		Days: []DraftDay{{
+			Name: "Monday",
+			MuscleGroups: []DraftMuscleGroup{{
+				Muscle: "Chest", ExerciseID: "flat-barbell-bench-press", Sets: 2,
+			}},
+		}},
+	}, state)
+	ex := &m.Days[0].Exercises[0]
+	ex.Weeks[2].Sets[1].Reps = 6 // week 3 second set: target 7, entered 6
+	HydrateTargets(&m, state.Settings)
+	if got := ex.Weeks[2].Sets[1].Reps; got != 6 {
+		t.Fatalf("manual second-set override = %d, want 6", got)
+	}
+	if got := ex.Weeks[3].Sets[1].TargetReps; got != 7 {
+		t.Fatalf("week 4 second-set target = %d, want 7", got)
+	}
+	if got := ex.Weeks[3].Sets[1].Reps; got != 7 {
+		t.Fatalf("week 4 second-set reps = %d, want 7", got)
+	}
+}
+
+func TestConfigurableJumpPercents(t *testing.T) {
+	state := DefaultState()
+	state.Settings.IntraJumpPercents["bulk"] = 5
+	state.Settings.InterJumpPercents["bulk"] = 10
+	m := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name:  "Jumps",
+		Goal:  "bulk",
+		Weeks: 4,
+		Days: []DraftDay{{
+			Name: "Monday",
+			MuscleGroups: []DraftMuscleGroup{{
+				Muscle: "Chest", ExerciseID: "flat-barbell-bench-press",
+				Sets: 2, Base10RM: 200, WeightIncrement: 5,
+			}},
+		}},
+	}, state)
+	if m.IntraJumpPercent != 5 || m.InterJumpPercent != 10 {
+		t.Fatalf("mesocycle jumps = %v/%v, want 5/10", m.IntraJumpPercent, m.InterJumpPercent)
+	}
+	ex := m.Days[0].Exercises[0]
+	if got := ex.Weeks[0].Sets[0].TargetWeight; got != 190 {
+		t.Fatalf("week 1 weight = %v, want 190", got)
+	}
+	// 3 training weeks: week 3 is the last training week and reaches +5%.
+	if got := ex.Weeks[2].Sets[0].TargetWeight; got != 200 {
+		t.Fatalf("week 3 weight = %v, want 200", got)
+	}
+	next := NextMesocycle(m, state.Settings)
+	if got := next.Days[0].Exercises[0].Base10RM; got != 220 {
+		t.Fatalf("next base 10RM = %v, want 220", got)
+	}
+}
+
+func TestProgressionIgnoresCompoundFlag(t *testing.T) {
+	state := DefaultState()
+	makeNext := func(exerciseID string, compound bool) MesoExercise {
+		m := CreateMesocycleFromDraft(CreateMesocycleRequest{
+			Name:  "Tier Only",
+			Goal:  "bulk",
+			Weeks: 4,
+			Days: []DraftDay{{
+				Name: "Monday",
+				MuscleGroups: []DraftMuscleGroup{{
+					Muscle: "Biceps", ExerciseID: exerciseID, Sets: 2,
+					RepStart: 12, RepEnd: 15, Base10RM: 32.5, WeightIncrement: 5,
+				}},
+			}},
+		}, state)
+		m.Days[0].Exercises[0].IsCompound = compound
+		next := NextMesocycle(m, state.Settings)
+		return next.Days[0].Exercises[0]
+	}
+	compound := makeNext("flat-barbell-bench-press", true)
+	isolation := makeNext("barbell-curl", false)
+	if compound.Base10RM != isolation.Base10RM || compound.RepStart != isolation.RepStart || compound.RepEnd != isolation.RepEnd {
+		t.Fatalf("progression differs by compound flag: compound %+v isolation %+v", compound, isolation)
+	}
+	if compound.Base10RM != 35 || compound.RepStart != 12 || compound.RepEnd != 15 {
+		t.Fatalf("moderate progression = base %v reps %d-%d, want 35 / 12-15", compound.Base10RM, compound.RepStart, compound.RepEnd)
+	}
+}

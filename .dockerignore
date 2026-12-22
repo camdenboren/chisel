@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: Camden Boren
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+.git
+.github
+reference
+result
+result-*
+front/node_modules
+front/dist
+front/cypress/screenshots
+front/cypress/videos
+back/web/dist
+back/pb_data
+dist
+nix
+script
+docker
+README.md
+flake.nix
+flake.lock

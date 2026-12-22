@@ -1,0 +1,755 @@
+// SPDX-FileCopyrightText: Camden Boren
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package main
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"math"
+	"strings"
+)
+
+// CalculateSets returns the recommended number of sets for the next
+// week/mesocycle given the current set count and a 4-point biofeedback array:
+// {pump, effort, soreness, joint}.
+func CalculateSets(sets int, feedback [4]int) int {
+	maxAdd := 1
+	oneRemove := 0
+	twoRemove := 0
+	occurrences := [4]int{0, 0, 0, 0}
+
+	// determine maximum number of sets to remove (up to two) since volume < 1 makes no sense
+	if sets > 1 {
+		oneRemove = 1
+		twoRemove = 1
+	}
+	if sets > 2 {
+		twoRemove = 2
+	}
+
+	// count occurrences of each rating
+	for _, rating := range feedback {
+		if rating >= 1 && rating <= 4 {
+			occurrences[rating-1]++
+		}
+	}
+
+	// increase maximum number of sets to add when there's no 3's and less than two 2's
+	if occurrences[2] == 0 && occurrences[1] < 2 {
+		maxAdd += 1
+	}
+
+	// subtract sets as needed based on number of 4's
+	if occurrences[3] == 1 {
+		sets -= oneRemove
+	} else if occurrences[3] > 1 {
+		sets -= twoRemove
+	}
+
+	// add sets when there's no 4's and < two 3's
+	if occurrences[3] == 0 && occurrences[2] < 2 {
+		sets += maxAdd
+	}
+
+	if sets < 1 {
+		sets = 1
+	}
+	return sets
+}
+
+func newID(prefix string) string {
+	b := make([]byte, 6)
+	_, _ = rand.Read(b)
+	return prefix + "_" + hex.EncodeToString(b)
+}
+
+func clamp(v, lo, hi int) int {
+	if v < lo {
+		return lo
+	}
+	if v > hi {
+		return hi
+	}
+	return v
+}
+
+func normalizeDeloadWeightCut(v string) string {
+	switch v {
+	case "full", "second-half":
+		return v
+	default:
+		return "none"
+	}
+}
+
+func isDeloadWeek(weeks, week int) bool {
+	return weeks > 1 && week == weeks
+}
+
+func trainingWeeks(weeks int) int {
+	if weeks <= 1 {
+		return 1
+	}
+	return weeks - 1
+}
+
+func progressWeek(week, weeks int) int {
+	if isDeloadWeek(weeks, week) {
+		return 1
+	}
+	tw := trainingWeeks(weeks)
+	if week > tw {
+		return tw
+	}
+	return week
+}
+
+func shouldCutDeloadWeight(mode string, dayIdx, dayCount int) bool {
+	if dayCount <= 0 {
+		return false
+	}
+	switch normalizeDeloadWeightCut(mode) {
+	case "full":
+		return true
+	case "second-half":
+		return dayIdx >= (dayCount+1)/2
+	default:
+		return false
+	}
+}
+
+// MapBiofeedback converts the feedback prompt into the 4-point array used by
+// CalculateSets: pump, effort (volume maps to effort when not explicit), soreness, joint.
+func MapBiofeedback(f Biofeedback) [4]int {
+	effort := f.Effort
+	if effort == 0 {
+		effort = f.Volume
+	}
+	return [4]int{
+		clamp(f.Pump, 1, 4),
+		clamp(effort, 1, 4),
+		clamp(f.Soreness, 1, 4),
+		clamp(f.Joint, 1, 4),
+	}
+}
+
+// InferIntensity infers absolute intensity from the starting rep count
+// instead of asking the user to pick Light/Moderate/Heavy.
+func InferIntensity(ex MesoExercise, weeks int, intraJumpPercent float64) (label string, baseMultiplier float64, weeklyIncrement float64) {
+	repStart := ex.RepStart
+	if repStart <= 0 {
+		repStart = 12
+	}
+	switch {
+	case repStart < 10:
+		label, baseMultiplier = "Heavy", 0.95
+	case repStart < 20:
+		label, baseMultiplier = "Moderate", 0.65
+	default:
+		label, baseMultiplier = "Light", 0.45
+	}
+	tw := trainingWeeks(weeks)
+	if tw > 1 && intraJumpPercent > 0 {
+		weeklyIncrement = (intraJumpPercent / 100) / float64(tw-1)
+	}
+	return
+}
+
+func repDropPerSet(label string) int {
+	switch label {
+	case "Heavy":
+		return 1
+	case "Moderate":
+		return 2
+	default:
+		return 3
+	}
+}
+
+func perSetReps(firstSetReps, setIndex, drop int) int {
+	return max(1, firstSetReps-setIndex*drop)
+}
+
+func roundToIncrement(value, increment float64) float64 {
+	if increment <= 0 {
+		increment = 1
+	}
+	if value <= 0 {
+		return 0
+	}
+	rounded := math.Round(value/increment) * increment
+	if rounded < increment {
+		rounded = increment
+	}
+	// avoid float noise like 152.50000000000003
+	return math.Round(rounded*100) / 100
+}
+
+func TargetWeight(ex MesoExercise, week, weeks int, settings Settings, intraJumpPercent float64) float64 {
+	_, base, inc := InferIntensity(ex, weeks, intraJumpPercent)
+	if ex.Maintenance || settings.IsMaintenanceMuscle(ex.Muscle) {
+		return roundToIncrement(ex.Base10RM*base, ex.WeightIncrement)
+	}
+	mult := base
+	effectiveWeek := progressWeek(week, weeks)
+	if effectiveWeek > 1 {
+		mult = base + float64(effectiveWeek-1)*inc
+		jump := max(0.0, intraJumpPercent/100)
+		// cap at one progression step above the base multiplier
+		if mult > base+jump {
+			mult = base + jump
+		}
+	}
+	return roundToIncrement(ex.Base10RM*mult, ex.WeightIncrement)
+}
+
+func rirRangeFor(ex MesoExercise, settings Settings) RIRRange {
+	if ex.IsCompound {
+		return settings.CompoundRIR
+	}
+	return settings.IsolationRIR
+}
+
+// TargetRIR progresses from the configured start RIR to end RIR.
+// RIR 0 means the last rep was completed without failure; RIR -1 represents
+// an actual failed rep.
+func TargetRIR(ex MesoExercise, week, weeks int, settings Settings) int {
+	r := rirRangeFor(ex, settings)
+	tw := trainingWeeks(weeks)
+	if ex.Maintenance || settings.IsMaintenanceMuscle(ex.Muscle) || tw <= 1 {
+		return r.Start
+	}
+	effectiveWeek := progressWeek(week, weeks)
+	t := float64(effectiveWeek-1) / float64(tw-1)
+	delta := float64(r.End-r.Start) * t
+	if r.End < r.Start {
+		return r.Start + int(math.Ceil(delta))
+	}
+	return r.Start + int(math.Round(delta))
+}
+
+func TargetReps(ex MesoExercise, week, weeks int, settings Settings) int {
+	start, end := ex.RepStart, ex.RepEnd
+	if start <= 0 {
+		start = 12
+	}
+	if end < start {
+		end = start
+	}
+	if isDeloadWeek(weeks, week) {
+		return max(1, start/2)
+	}
+	tw := trainingWeeks(weeks)
+	if ex.Maintenance || settings.IsMaintenanceMuscle(ex.Muscle) || tw <= 1 || end == start {
+		return start
+	}
+	t := float64(week-1) / float64(tw-1)
+	// ceil gives clean 6,7,8,9 and 13,14,15,15 progressions
+	return start + int(math.Ceil(float64(end-start)*t))
+}
+
+func effectiveSetReps(week *ExerciseWeek, setIndex, drop, fallbackFirst int) int {
+	if week != nil && setIndex < len(week.Sets) {
+		s := week.Sets[setIndex]
+		if s.Reps > 0 {
+			return s.Reps
+		}
+		if s.TargetReps > 0 {
+			return s.TargetReps
+		}
+	}
+	return perSetReps(fallbackFirst, setIndex, drop)
+}
+
+// HydrateTargets fills in every week/set target from the automatic progression
+// model, preserving any logged values and feedback.
+func HydrateTargets(m *Mesocycle, settings Settings) {
+	if m == nil {
+		return
+	}
+	if m.Weeks < 1 {
+		m.Weeks = 5
+	}
+	if m.Units == "" {
+		m.Units = settings.Units
+	}
+	if m.Units == "" {
+		m.Units = "lb"
+	}
+	if m.Goal == "" {
+		m.Goal = "bulk"
+	}
+	if m.Status == "" {
+		m.Status = "active"
+	}
+	if m.CurrentWeek < 1 {
+		m.CurrentWeek = 1
+	}
+	if m.CurrentWeek > m.Weeks {
+		m.CurrentWeek = m.Weeks
+	}
+	if m.DeloadWeightCut == "" {
+		m.DeloadWeightCut = settings.DeloadWeightCut
+	}
+	m.DeloadWeightCut = normalizeDeloadWeightCut(m.DeloadWeightCut)
+	m.DaysPerWeek = len(m.Days)
+	for di := range m.Days {
+		day := &m.Days[di]
+		for ei := range day.Exercises {
+			ex := &day.Exercises[ei]
+			if ex.Sets < 1 {
+				ex.Sets = 2
+			}
+			if ex.WeightIncrement <= 0 {
+				ex.WeightIncrement = 5
+			}
+			if ex.RepStart <= 0 {
+				ex.RepStart = 12
+			}
+			if ex.RepEnd < ex.RepStart {
+				ex.RepEnd = ex.RepStart + 3
+			}
+			rir := rirRangeFor(*ex, settings)
+			ex.RIRStart = rir.Start
+			ex.RIREnd = rir.End
+			label, base, _ := InferIntensity(*ex, m.Weeks, m.IntraJumpPercent)
+			repDrop := repDropPerSet(label)
+			if ex.Maintenance || settings.IsMaintenanceMuscle(ex.Muscle) {
+				label = "Maintenance"
+			}
+			ex.IntensityLabel = label
+			ex.IntensityMultiplier = base
+			// grow/shrink weeks slice
+			for len(ex.Weeks) < m.Weeks {
+				ex.Weeks = append(ex.Weeks, ExerciseWeek{Week: len(ex.Weeks) + 1})
+			}
+			if len(ex.Weeks) > m.Weeks {
+				ex.Weeks = ex.Weeks[:m.Weeks]
+			}
+
+			week1Reps := 0
+			for wi := range ex.Weeks {
+				week := &ex.Weeks[wi]
+				week.Week = wi + 1
+				deload := isDeloadWeek(m.Weeks, week.Week)
+				tw := TargetWeight(*ex, week.Week, m.Weeks, settings, m.IntraJumpPercent)
+				if deload && shouldCutDeloadWeight(m.DeloadWeightCut, di, len(m.Days)) {
+					tw = roundToIncrement(tw/2, ex.WeightIncrement)
+				}
+				trir := TargetRIR(*ex, week.Week, m.Weeks, settings)
+				setCount := ex.Sets
+				if deload && len(ex.Weeks) > 0 && len(ex.Weeks[0].Sets) > 0 {
+					setCount = len(ex.Weeks[0].Sets)
+				} else if len(week.Sets) > 0 {
+					setCount = len(week.Sets)
+				}
+				for len(week.Sets) < setCount {
+					week.Sets = append(week.Sets, SetLog{Weight: tw})
+				}
+				if len(week.Sets) > setCount {
+					week.Sets = week.Sets[:setCount]
+				}
+
+				plannedPrevFirst, plannedCurFirst := 0, 0
+				var prevWeek *ExerciseWeek
+				prevFirstReps := 0
+				if wi > 0 {
+					plannedPrevFirst = TargetReps(*ex, wi, m.Weeks, settings)
+					plannedCurFirst = TargetReps(*ex, wi+1, m.Weeks, settings)
+					prevWeek = &ex.Weeks[wi-1]
+					prevFirstReps = effectiveSetReps(prevWeek, 0, repDrop, plannedPrevFirst)
+				}
+				firstSetTarget := 0
+				if wi == 0 {
+					firstSetTarget = TargetReps(*ex, 1, m.Weeks, settings)
+				} else if deload {
+					base := week1Reps
+					if base <= 0 {
+						base = TargetReps(*ex, 1, m.Weeks, settings)
+					}
+					firstSetTarget = max(1, base/2)
+				}
+
+				for si := range week.Sets {
+					s := &week.Sets[si]
+					var setReps int
+					if wi == 0 || deload {
+						setReps = perSetReps(firstSetTarget, si, repDrop)
+					} else {
+						plannedCur := perSetReps(plannedCurFirst, si, repDrop)
+						plannedPrev := perSetReps(plannedPrevFirst, si, repDrop)
+						prevReps := effectiveSetReps(prevWeek, si, repDrop, prevFirstReps)
+						setReps = max(1, prevReps+plannedCur-plannedPrev)
+					}
+					wasAutoReps := s.Reps == 0 || s.Reps == s.TargetReps
+					s.TargetWeight = tw
+					s.TargetReps = setReps
+					s.TargetRIR = trir
+					s.RIR = trir
+					if s.Weight == 0 && s.Reps == 0 {
+						s.Weight = tw
+						s.Reps = setReps
+					} else if wasAutoReps {
+						s.Reps = setReps
+					}
+				}
+				if wi == 0 {
+					if len(week.Sets) > 0 && week.Sets[0].Reps > 0 {
+						week1Reps = week.Sets[0].Reps
+					} else {
+						week1Reps = firstSetTarget
+					}
+				}
+				if week.Feedback != nil && !deload {
+					week.RecommendedSets = CalculateSets(ex.Sets, MapBiofeedback(*week.Feedback))
+				}
+			}
+		}
+	}
+}
+
+type DraftMuscleGroup struct {
+	ID                 string  `json:"id"`
+	Muscle             string  `json:"muscle"`
+	Secondary          bool    `json:"secondary,omitempty"`
+	ExerciseID         string  `json:"exerciseId,omitempty"`
+	ExerciseName       string  `json:"exerciseName,omitempty"`
+	Sets               int     `json:"sets"`
+	RepStart           int     `json:"repStart,omitempty"`
+	RepEnd             int     `json:"repEnd,omitempty"`
+	Base10RM           float64 `json:"base10rm,omitempty"`
+	WeightIncrement    float64 `json:"weightIncrement,omitempty"`
+	IntensityTechnique string  `json:"intensityTechnique,omitempty"`
+	Maintenance        bool    `json:"maintenance,omitempty"`
+}
+
+type DraftDay struct {
+	ID           string             `json:"id"`
+	Name         string             `json:"name"`
+	Label        string             `json:"label,omitempty"`
+	MuscleGroups []DraftMuscleGroup `json:"muscleGroups"`
+}
+
+type CreateMesocycleRequest struct {
+	Name             string     `json:"name"`
+	Goal             string     `json:"goal"`
+	Units            string     `json:"units"`
+	Weeks            int        `json:"weeks"`
+	SourceTemplate   string     `json:"sourceTemplate,omitempty"`
+	IntraJumpPercent *float64   `json:"intraJumpPercent,omitempty"`
+	InterJumpPercent *float64   `json:"interJumpPercent,omitempty"`
+	DeloadWeightCut  string     `json:"deloadWeightCut,omitempty"`
+	Notes            string     `json:"notes,omitempty"`
+	Days             []DraftDay `json:"days"`
+}
+
+func findExerciseDefinition(id, name string, state State) (Exercise, bool) {
+	id = strings.TrimSpace(id)
+	name = strings.TrimSpace(name)
+	if id != "" {
+		for _, e := range state.CustomExercises {
+			if e.ID == id {
+				return e, true
+			}
+		}
+		if e, ok := builtinExerciseByID[id]; ok {
+			return e, true
+		}
+	}
+	if name != "" {
+		for _, e := range state.CustomExercises {
+			if strings.EqualFold(e.Name, name) {
+				return e, true
+			}
+		}
+		if e, ok := builtinExerciseByName[strings.ToLower(name)]; ok {
+			return e, true
+		}
+	}
+	return Exercise{}, false
+}
+
+func CreateMesocycleFromDraft(req CreateMesocycleRequest, state State) Mesocycle {
+	weeks := req.Weeks
+	if weeks < 1 {
+		if state.Settings.MesocycleWeeks > 0 {
+			weeks = state.Settings.MesocycleWeeks
+		} else {
+			weeks = 5
+		}
+	}
+	goal := req.Goal
+	if goal == "" {
+		goal = state.Settings.Goal
+	}
+	if goal == "" {
+		goal = "bulk"
+	}
+	units := req.Units
+	if units == "" {
+		units = state.Settings.Units
+	}
+	if units == "" {
+		units = "lb"
+	}
+	defaults := DefaultSettings()
+	intraJump := defaults.IntraJumpPercents[goal]
+	if v, ok := state.Settings.IntraJumpPercents[goal]; ok {
+		intraJump = v
+	}
+	interJump := defaults.InterJumpPercents[goal]
+	if v, ok := state.Settings.InterJumpPercents[goal]; ok {
+		interJump = v
+	}
+	if req.IntraJumpPercent != nil {
+		intraJump = *req.IntraJumpPercent
+	}
+	if req.InterJumpPercent != nil {
+		interJump = *req.InterJumpPercent
+	}
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		name = "Untitled mesocycle"
+	}
+	deloadWeightCut := req.DeloadWeightCut
+	if deloadWeightCut == "" {
+		deloadWeightCut = state.Settings.DeloadWeightCut
+	}
+	m := Mesocycle{
+		ID:               newID("meso"),
+		Name:             name,
+		Goal:             goal,
+		Units:            units,
+		Weeks:            weeks,
+		CreatedAt:        nowISO(),
+		StartedAt:        nowISO(),
+		Status:           "active",
+		SourceTemplate:   req.SourceTemplate,
+		IntraJumpPercent: intraJump,
+		InterJumpPercent: interJump,
+		DeloadWeightCut:  normalizeDeloadWeightCut(deloadWeightCut),
+		Notes:            req.Notes,
+		CurrentWeek:      1,
+		CurrentDay:       0,
+	}
+	if len(req.Days) == 0 {
+		req.Days = []DraftDay{{Name: "Monday", Label: "Full Body"}}
+	}
+	names := dayNamesForCount(len(req.Days))
+	for di, dd := range req.Days {
+		day := MesoDay{
+			ID:           dd.ID,
+			Name:         dd.Name,
+			Label:        dd.Label,
+			MuscleGroups: []TemplateMuscleGroup{},
+			Exercises:    []MesoExercise{},
+		}
+		if day.ID == "" {
+			day.ID = newID("day")
+		}
+		if day.Name == "" {
+			day.Name = names[di%len(names)]
+		}
+		for _, dg := range dd.MuscleGroups {
+			day.MuscleGroups = append(day.MuscleGroups, TemplateMuscleGroup{
+				ID:              dg.ID,
+				Muscle:          dg.Muscle,
+				Secondary:       dg.Secondary,
+				ExerciseID:      dg.ExerciseID,
+				ExerciseName:    dg.ExerciseName,
+				Sets:            dg.Sets,
+				RepStart:        dg.RepStart,
+				RepEnd:          dg.RepEnd,
+				Base10RM:        dg.Base10RM,
+				WeightIncrement: dg.WeightIncrement,
+			})
+			if strings.TrimSpace(dg.ExerciseID) == "" && strings.TrimSpace(dg.ExerciseName) == "" {
+				continue
+			}
+			def, ok := findExerciseDefinition(dg.ExerciseID, dg.ExerciseName, state)
+			if !ok {
+				def = Exercise{
+					ID:              newID("ex"),
+					Name:            dg.ExerciseName,
+					Muscle:          dg.Muscle,
+					Equipment:       "Other",
+					RepStart:        12,
+					RepEnd:          15,
+					Base10RM:        50,
+					WeightIncrement: 5,
+					IsCompound:      false,
+					Custom:          true,
+				}
+			}
+			sets := dg.Sets
+			if sets < 1 {
+				sets = 2
+			}
+			increment := dg.WeightIncrement
+			if increment <= 0 {
+				increment = def.WeightIncrement
+			}
+			if increment <= 0 {
+				increment = 5
+			}
+			base10RM := dg.Base10RM
+			if base10RM <= 0 {
+				base10RM = def.Base10RM
+			}
+			repStart := dg.RepStart
+			if repStart <= 0 {
+				repStart = def.RepStart
+			}
+			if repStart <= 0 {
+				repStart = 12
+			}
+			repEnd := dg.RepEnd
+			if repEnd < repStart {
+				repEnd = def.RepEnd
+			}
+			if repEnd < repStart {
+				repEnd = repStart + 3
+			}
+			rir := rirRangeFor(MesoExercise{IsCompound: def.IsCompound}, state.Settings)
+			me := MesoExercise{
+				ID:                 newID("mex"),
+				ExerciseID:         def.ID,
+				Name:               def.Name,
+				Muscle:             def.Muscle,
+				SecondaryMuscles:   def.SecondaryMuscles,
+				Equipment:          def.Equipment,
+				VideoURL:           def.VideoURL,
+				RepStart:           repStart,
+				RepEnd:             repEnd,
+				Base10RM:           base10RM,
+				WeightIncrement:    increment,
+				IsCompound:         def.IsCompound,
+				RIRStart:           rir.Start,
+				RIREnd:             rir.End,
+				IntensityTechnique: dg.IntensityTechnique,
+				Maintenance:        dg.Maintenance,
+				Sets:               sets,
+			}
+			if me.Muscle == "" {
+				me.Muscle = dg.Muscle
+			}
+			day.Exercises = append(day.Exercises, me)
+		}
+		m.Days = append(m.Days, day)
+	}
+	HydrateTargets(&m, state.Settings)
+	return m
+}
+
+func latestFeedback(ex MesoExercise) *Biofeedback {
+	last := len(ex.Weeks) - 1
+	if len(ex.Weeks) > 1 {
+		last--
+	}
+	for i := last; i >= 0; i-- {
+		if ex.Weeks[i].Feedback != nil {
+			return ex.Weeks[i].Feedback
+		}
+	}
+	return nil
+}
+
+func estimateRepsAtWeight(oldReps int, oldWeight, newWeight float64) int {
+	if oldReps <= 0 || oldWeight <= 0 || newWeight <= 0 {
+		return oldReps
+	}
+	// Epley: 1RM = weight * (1 + reps / 30)
+	reps := (oldWeight/newWeight)*(float64(oldReps)+30) - 30
+	return clamp(int(math.Round(reps)), 1, oldReps)
+}
+
+func nextProgressionTargets(pe MesoExercise, jump float64) (base10RM float64, repStart, repEnd int) {
+	base10RM = pe.Base10RM
+	repStart, repEnd = pe.RepStart, pe.RepEnd
+	if base10RM <= 0 {
+		return base10RM, repStart, repEnd
+	}
+	label, _, _ := InferIntensity(pe, 1, 0)
+	lightRange := repEnd >= 20
+	if lightRange {
+		candidate := roundToIncrement(base10RM*(1+jump/100), pe.WeightIncrement)
+		if candidate > base10RM {
+			// Crossing into the Light tier at the end of a mesocycle re-estimates
+			// reps downward instead of carrying high reps into heavier weight.
+			if repStart < 20 {
+				repStart = estimateRepsAtWeight(repStart, base10RM, candidate)
+				repEnd = max(repStart, estimateRepsAtWeight(repEnd, base10RM, candidate))
+			}
+			return candidate, repStart, repEnd
+		}
+		// Already Light and rounding left weight flat: force a load increase
+		// and re-estimate reps downward instead of adding a rep.
+		candidate = roundToIncrement(base10RM+pe.WeightIncrement, pe.WeightIncrement)
+		repStart = estimateRepsAtWeight(repStart, base10RM, candidate)
+		repEnd = max(repStart, estimateRepsAtWeight(repEnd, base10RM, candidate))
+		return candidate, repStart, repEnd
+	}
+	if label == "Heavy" {
+		delta := math.Max(2.5, base10RM*jump/100)
+		return roundToIncrement(base10RM+delta, pe.WeightIncrement), repStart, repEnd
+	}
+	// Moderate double progression: add weight when the percentage survives
+	// rounding; otherwise add a rep.
+	candidate := roundToIncrement(base10RM*(1+jump/100), pe.WeightIncrement)
+	if candidate > base10RM {
+		return candidate, repStart, repEnd
+	}
+	return base10RM, repStart + 1, repEnd + 1
+}
+
+// NextMesocycle creates the next mesocycle with automatic starting weight, set
+// and rep progression based on the previous mesocycle's feedback and logs.
+func NextMesocycle(prev Mesocycle, settings Settings) Mesocycle {
+	jump := prev.InterJumpPercent
+	next := prev
+	next.ID = newID("meso")
+	next.Name = prev.Name + " (Next)"
+	next.CreatedAt = nowISO()
+	next.StartedAt = nowISO()
+	next.Status = "active"
+	next.CurrentWeek = 1
+	next.CurrentDay = 0
+	next.InterJumpPercent = jump
+	next.Days = make([]MesoDay, len(prev.Days))
+	for di := range prev.Days {
+		pd := prev.Days[di]
+		nd := MesoDay{
+			ID:           pd.ID,
+			Name:         pd.Name,
+			Label:        pd.Label,
+			MuscleGroups: append([]TemplateMuscleGroup{}, pd.MuscleGroups...),
+			Exercises:    make([]MesoExercise, len(pd.Exercises)),
+		}
+		for ei := range pd.Exercises {
+			pe := pd.Exercises[ei]
+			ne := pe
+			ne.Weeks = nil
+			ne.SecondaryMuscles = append([]string{}, pe.SecondaryMuscles...)
+			maintenance := pe.Maintenance || settings.IsMaintenanceMuscle(pe.Muscle)
+			if !maintenance && jump > 0 {
+				// Volume progression from biofeedback.
+				if fb := latestFeedback(pe); fb != nil {
+					newSets := CalculateSets(pe.Sets, MapBiofeedback(*fb))
+					// Minimal pump + soreness (< 4) should add at least one set next meso.
+					if fb.Pump+fb.Soreness < 4 && newSets <= pe.Sets {
+						newSets = pe.Sets + 1
+					}
+					ne.Sets = clamp(newSets, 1, 8)
+				}
+
+				// Starting weight / rep progression.
+				ne.Base10RM, ne.RepStart, ne.RepEnd = nextProgressionTargets(pe, jump)
+			}
+			nd.Exercises[ei] = ne
+		}
+		next.Days[di] = nd
+	}
+	HydrateTargets(&next, settings)
+	return next
+}

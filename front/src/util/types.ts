@@ -1,0 +1,250 @@
+// SPDX-FileCopyrightText: Camden Boren
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+}
+
+export interface Exercise {
+  id: string;
+  name: string;
+  muscle: string;
+  secondaryMuscles?: string[];
+  equipment: string;
+  videoUrl?: string;
+  notes?: string;
+  repStart: number;
+  repEnd: number;
+  base10rm: number;
+  weightIncrement: number;
+  isCompound: boolean;
+  custom?: boolean;
+}
+
+export interface TemplateMuscleGroup {
+  id?: string;
+  muscle: string;
+  secondary?: boolean;
+  exerciseId?: string;
+  exerciseName?: string;
+  sets: number;
+  repStart?: number;
+  repEnd?: number;
+  base10rm?: number;
+  weightIncrement?: number;
+  intensityTechnique?: string;
+  maintenance?: boolean;
+}
+
+export interface TemplateDay {
+  id?: string;
+  name: string;
+  label?: string;
+  muscleGroups: TemplateMuscleGroup[];
+}
+
+export interface Template {
+  id: string;
+  name: string;
+  category: string;
+  sex: string;
+  daysPerWeek: number;
+  weeks: number;
+  description?: string;
+  builtIn?: boolean;
+  workouts: TemplateDay[];
+}
+
+export interface SetLog {
+  weight: number;
+  reps: number;
+  done: boolean;
+  rir?: number;
+  targetWeight: number;
+  targetReps: number;
+  targetRir: number;
+  isDropSet?: boolean;
+  isMyoRep?: boolean;
+}
+
+export interface Biofeedback {
+  joint: number;
+  soreness: number;
+  pump: number;
+  volume: number;
+  effort?: number;
+}
+
+export interface ExerciseWeek {
+  week: number;
+  sets: SetLog[];
+  feedback?: Biofeedback;
+  recommendedSets?: number;
+  notes?: string;
+}
+
+export interface MesoExercise {
+  id: string;
+  exerciseId: string;
+  name: string;
+  muscle: string;
+  secondaryMuscles?: string[];
+  equipment: string;
+  videoUrl?: string;
+  repStart: number;
+  repEnd: number;
+  base10rm: number;
+  weightIncrement: number;
+  isCompound: boolean;
+  rirStart?: number;
+  rirEnd?: number;
+  intensityTechnique?: string;
+  maintenance?: boolean;
+  sets: number;
+  notes?: string;
+  intensityLabel?: string;
+  intensityMultiplier?: number;
+  weeks: ExerciseWeek[];
+}
+
+export interface MesoDay {
+  id: string;
+  name: string;
+  label?: string;
+  muscleGroups?: TemplateMuscleGroup[];
+  exercises: MesoExercise[];
+}
+
+export interface Mesocycle {
+  id: string;
+  name: string;
+  goal: string;
+  units: string;
+  weeks: number;
+  daysPerWeek: number;
+  currentWeek: number;
+  currentDay: number;
+  createdAt: string;
+  startedAt: string;
+  status: string;
+  sourceTemplate?: string;
+  intraJumpPercent: number;
+  interJumpPercent: number;
+  deloadWeightCut?: string;
+  notes?: string;
+  days: MesoDay[];
+}
+
+export interface RIRRange {
+  start: number;
+  end: number;
+  configured?: boolean;
+}
+
+export interface Settings {
+  units: string;
+  goal: string;
+  intraJumpPercents: Record<string, number>;
+  interJumpPercents: Record<string, number>;
+  maintenanceMuscles: string[];
+  theme: string;
+  displayName?: string;
+  mesocycleWeeks: number;
+  deloadWeightCut?: string;
+  compoundRir: RIRRange;
+  isolationRir: RIRRange;
+}
+
+export interface State {
+  customExercises: Exercise[];
+  templates: Template[];
+  mesocycles: Mesocycle[];
+  settings: Settings;
+}
+
+export interface BootstrapData {
+  user: User;
+  state: State;
+  library: Exercise[];
+  templates: Template[];
+  muscleGroups: string[];
+}
+
+export interface DraftMuscleGroup {
+  id?: string;
+  muscle: string;
+  secondary?: boolean;
+  exerciseId?: string;
+  exerciseName?: string;
+  sets: number;
+  repStart?: number;
+  repEnd?: number;
+  base10rm?: number;
+  weightIncrement?: number;
+  intensityTechnique?: string;
+  maintenance?: boolean;
+}
+
+export interface DraftDay {
+  id?: string;
+  name: string;
+  label?: string;
+  muscleGroups: DraftMuscleGroup[];
+}
+
+export interface CreateMesocycleRequest {
+  name: string;
+  goal: string;
+  units: string;
+  weeks: number;
+  sourceTemplate?: string;
+  intraJumpPercent?: number;
+  interJumpPercent?: number;
+  deloadWeightCut?: string;
+  notes?: string;
+  days: DraftDay[];
+}
+
+export const DAY_NAMES = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+];
+
+export const FOUR_DAY_NAMES = ["Monday", "Tuesday", "Thursday", "Friday"];
+
+export function defaultDayNames(count: number): string[] {
+  if (count === 4) return FOUR_DAY_NAMES;
+  return Array.from(
+    { length: count },
+    (_, index) => DAY_NAMES[index % DAY_NAMES.length],
+  );
+}
+
+export const MUSCLE_GROUPS = [
+  "Chest",
+  "Back",
+  "Triceps",
+  "Biceps",
+  "Shoulders",
+  "Quads",
+  "Glutes",
+  "Hamstrings",
+  "Calves",
+  "Traps",
+  "Forearms",
+  "Abs",
+];
+
+export const INTENSITY_TECHNIQUES = [
+  "",
+  "Myo-rep match",
+  "Dropset",
+  "Rest-pause",
+];

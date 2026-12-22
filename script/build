@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: Camden Boren
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [[ ! -d "$root/front" || ! -d "$root/back" ]]; then
+	dir="$PWD"
+	while [[ "$dir" != "/" && ! -f "$dir/flake.nix" ]]; do
+		dir="$(dirname "$dir")"
+	done
+	root="$dir"
+fi
+cd "$root"
+
+echo "==> Go unit tests"
+(cd back && go test ./... && go vet ./...)
+
+echo "==> Frontend lint"
+(cd front && npm run --silent lint)
+
+echo "==> Frontend build"
+(cd front && npm run build)
+
+echo "==> Embed frontend and build single binary"
+rm -rf back/web/dist
+cp -r front/dist back/web/dist
+touch back/web/dist/.gitkeep
+mkdir -p dist
+(cd back && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ../dist/chisel .)
+
+echo "==> Cypress e2e"
+./script/e2e
+
+if command -v nix >/dev/null 2>&1; then
+	echo "==> Nix package build"
+	nix build path:.#default --no-link
+else
+	echo "warning: nix not found; skipping nix build" >&2
+fi
+
+if [[ "${BUILD_DOCKER:-0}" == "1" ]] && command -v docker >/dev/null 2>&1; then
+	echo "==> Docker image build"
+	docker build -f docker/Dockerfile -t chisel:local .
+fi
+
+echo "Build succeeded."

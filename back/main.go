@@ -1,0 +1,114 @@
+// SPDX-FileCopyrightText: Camden Boren
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package main
+
+import (
+	"embed"
+	"io/fs"
+	"log"
+	"net/http"
+	"os"
+	"strings"
+
+	"github.com/pocketbase/pocketbase"
+	"github.com/pocketbase/pocketbase/apis"
+	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/hook"
+)
+
+//go:embed all:web/dist
+var embeddedFront embed.FS
+
+const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+
+func setSecurityHeaders(e *core.RequestEvent) error {
+	h := e.Response.Header()
+	h.Set("Content-Security-Policy", contentSecurityPolicy)
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+	h.Set("X-Frame-Options", "DENY")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Cross-Origin-Opener-Policy", "same-origin")
+	h.Set("Cross-Origin-Resource-Policy", "same-origin")
+	if e.Request.TLS != nil {
+		h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+	}
+	return e.Next()
+}
+
+func staticCacheHeaders(dist fs.FS) func(e *core.RequestEvent) error {
+	return func(e *core.RequestEvent) error {
+		path := e.Request.URL.Path
+		h := e.Response.Header()
+		switch {
+		case strings.HasPrefix(path, "/assets/"):
+			if _, err := fs.Stat(dist, strings.TrimPrefix(path, "/")); err == nil {
+				h.Set("Cache-Control", "public, max-age=31536000, immutable")
+			} else {
+				h.Set("Cache-Control", "no-cache")
+			}
+		case path == "/sw.js" || path == "/" || path == "/index.html" || !strings.Contains(path, "."):
+			h.Set("Cache-Control", "no-cache")
+		default:
+			h.Set("Cache-Control", "public, max-age=86400")
+		}
+		return e.Next()
+	}
+}
+
+// By default chisel is same-origin only. Operators that need a separate
+// frontend origin can pass the standard PocketBase --origins flag.
+func configureDefaultOrigins() {
+	hasServe, hasOrigins := false, false
+	for _, arg := range os.Args[1:] {
+		if arg == "serve" {
+			hasServe = true
+		}
+		if arg == "--origins" || strings.HasPrefix(arg, "--origins=") {
+			hasOrigins = true
+		}
+	}
+	if hasServe && !hasOrigins {
+		os.Args = append(os.Args, "--origins", "chisel.invalid")
+	}
+}
+
+func main() {
+	app := pocketbase.New()
+
+	app.OnBootstrap().BindFunc(func(e *core.BootstrapEvent) error {
+		if err := e.Next(); err != nil {
+			return err
+		}
+		return ensureCollections(e.App)
+	})
+
+	registerAuthRoutes(app)
+
+	// Serve the embedded shadcn/React SPA after all API routes.
+	app.OnServe().Bind(&hook.Handler[*core.ServeEvent]{
+		Func: func(se *core.ServeEvent) error {
+			se.Router.BindFunc(setSecurityHeaders)
+			dist, err := fs.Sub(embeddedFront, "web/dist")
+			if err != nil {
+				return err
+			}
+			if !se.Router.HasRoute(http.MethodGet, "/{path...}") {
+				staticRoute := se.Router.GET("/{path...}", apis.Static(dist, true))
+				staticRoute.Bind(apis.GzipWithConfig(apis.GzipConfig{Level: 5, MinLength: 1024}))
+				staticRoute.BindFunc(staticCacheHeaders(dist))
+			}
+			return se.Next()
+		},
+		Priority: 999,
+	})
+
+	if len(os.Args) == 1 {
+		os.Args = append(os.Args, "serve", "--http=0.0.0.0:8090")
+	}
+	configureDefaultOrigins()
+	if err := app.Start(); err != nil {
+		log.Fatal(err)
+	}
+}

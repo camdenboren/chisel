@@ -1,0 +1,67 @@
+# SPDX-FileCopyrightText: Camden Boren
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+version: 2
+multi-ecosystem-groups:
+  typescript:
+    schedule:
+      interval: quarterly
+    commit-message:
+      prefix: "chore(typescript)"
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: quarterly
+    groups:
+      actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "chore(actions)"
+
+  - package-ecosystem: nix
+    directory: /
+    schedule:
+      interval: quarterly
+    groups:
+      flake-inputs:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "chore(nix)"
+
+  - package-ecosystem: gomod
+    directory: /back
+    schedule:
+      interval: quarterly
+    groups:
+      go-dependencies:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "chore(go)"
+
+  - package-ecosystem: npm
+    directory: /front
+    patterns:
+      - "*"
+    multi-ecosystem-group: typescript
+
+  - package-ecosystem: npm
+    directory: /nix/tests/cypress
+    patterns:
+      - "*"
+    multi-ecosystem-group: typescript
+
+  - package-ecosystem: docker
+    directory: /docker
+    schedule:
+      interval: quarterly
+    groups:
+      docker-images:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "chore(docker)"

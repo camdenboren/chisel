@@ -1,0 +1,64 @@
+# SPDX-FileCopyrightText: Camden Boren
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  nixos:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: cachix/install-nix-action@v32.1.1
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: cachix/cachix-action@v18.0.0
+        with:
+          name: camdenboren
+          authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
+
+      - run: nix build .#checks.x86_64-linux.nixosModule .#checks.x86_64-linux.nixosCypress
+
+  cypress:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: back/go.mod
+          cache-dependency-path: back/go.sum
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: front/package-lock.json
+
+      - name: Build
+        run: |
+          npm ci --prefix front --no-audit --no-fund
+          npm run build --prefix front
+          rm -rf back/web/dist
+          cp -r front/dist back/web/dist
+          (cd back && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ../chisel .)
+
+      - uses: cypress-io/github-action@v6.10.9
+        with:
+          working-directory: front
+          install: false
+          start: ../chisel serve --http=127.0.0.1:8090 --dir=/tmp/chisel-ci
+          wait-on: tcp:127.0.0.1:8090
+          wait-on-timeout: 120
+          browser: chrome
+          command: npm run test:e2e

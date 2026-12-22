@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: Camden Boren
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [[ ! -d "$root/front" || ! -d "$root/back" ]]; then
+	dir="$PWD"
+	while [[ "$dir" != "/" && ! -f "$dir/flake.nix" ]]; do
+		dir="$(dirname "$dir")"
+	done
+	root="$dir"
+fi
+cd "$root"
+
+frontend_pid=""
+
+cleanup() {
+	if [[ -n "$frontend_pid" ]]; then
+		kill "$frontend_pid" 2>/dev/null || true
+		wait "$frontend_pid" 2>/dev/null || true
+	fi
+}
+trap cleanup EXIT
+trap 'echo -e "\nInterrupted."; exit 0' INT TERM
+
+echo "==> Frontend (Vite dev server)"
+npm run dev --prefix front &
+frontend_pid=$!
+
+echo "==> Backend (PocketBase on 127.0.0.1:8090)"
+cd back
+go run . serve --http=127.0.0.1:8090 --dir=./pb_data

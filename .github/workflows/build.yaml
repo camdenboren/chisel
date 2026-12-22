@@ -1,0 +1,117 @@
+# SPDX-FileCopyrightText: Camden Boren
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: build
+
+on:
+  push:
+    paths-ignore:
+      - "**/README.md"
+      - ".github/*.md"
+  pull_request:
+    paths-ignore:
+      - "**/README.md"
+      - ".github/*.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      CYPRESS_INSTALL_BINARY: "0"
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: back/go.mod
+          cache-dependency-path: back/go.sum
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: front/package-lock.json
+
+      - name: Go unit tests
+        run: |
+          cd back
+          go test ./...
+          go vet ./...
+
+      - name: Frontend install, lint & build
+        working-directory: front
+        run: |
+          npm ci --no-audit --no-fund
+          npm run --silent lint
+          npm run build
+
+      - name: Embed frontend and build single binary
+        run: |
+          rm -rf back/web/dist
+          cp -r front/dist back/web/dist
+          cd back
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ../chisel-linux-amd64 .
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: chisel-linux-amd64
+          path: chisel-linux-amd64
+
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: cachix/install-nix-action@v32.1.1
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: cachix/cachix-action@v18.0.0
+        with:
+          name: camdenboren
+          authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
+
+      - name: Build package
+        run: nix build .#default --no-link --print-out-paths
+
+  devShell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: cachix/install-nix-action@v32.1.1
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: cachix/cachix-action@v18.0.0
+        with:
+          name: camdenboren
+          authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
+
+      - run: nix develop
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: docker/setup-buildx-action@v4.4.1
+      - uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          file: ./docker/Dockerfile
+          load: true
+          tags: chisel:ci
+
+      - name: Smoke test container
+        run: |
+          docker run -d --name chisel-ci -p 18090:8090 chisel:ci
+          trap 'docker rm -f chisel-ci' EXIT
+          for _ in $(seq 1 50); do
+            if curl -fsS http://127.0.0.1:18090/api/app/health; then exit 0; fi
+            sleep 0.2
+          done
+          docker logs chisel-ci
+          exit 1

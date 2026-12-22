@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: Camden Boren
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [[ ! -d "$root/front" || ! -d "$root/back" ]]; then
+	dir="$PWD"
+	while [[ "$dir" != "/" && ! -f "$dir/flake.nix" ]]; do
+		dir="$(dirname "$dir")"
+	done
+	root="$dir"
+fi
+work="$(mktemp -d)"
+server_pid=""
+
+cleanup() {
+	if [[ -n "$server_pid" ]]; then kill "$server_pid" 2>/dev/null || true; fi
+	rm -rf "$work"
+}
+trap cleanup EXIT
+
+cd "$root/front"
+npm run build
+rm -rf "$root/back/web/dist"
+cp -r dist "$root/back/web/dist"
+touch "$root/back/web/dist/.gitkeep"
+
+cd "$root/back"
+go build -o "$work/chisel" .
+"$work/chisel" serve --http=127.0.0.1:18091 --dir="$work/data" >"$work/server.log" 2>&1 &
+server_pid=$!
+
+for _ in $(seq 1 50); do
+	if curl -fsS http://127.0.0.1:18091/api/app/health >/dev/null 2>&1; then break; fi
+	sleep 0.2
+done
+
+cd "$root/front"
+CYPRESS_BASE_URL="${CYPRESS_BASE_URL:-http://127.0.0.1:18091}" \
+	npx cypress run --browser "${CHISEL_CYPRESS_BROWSER:-chromium}" \
+	--config baseUrl="${CYPRESS_BASE_URL:-http://127.0.0.1:18091}"
