@@ -53,7 +53,7 @@ jobs:
           cp -r front/dist back/web/dist
           (cd back && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ../chisel .)
 
-      - uses: cypress-io/github-action@v6.10.9
+      - uses: cypress-io/github-action@v7.4.11
         with:
           working-directory: front
           install: false
