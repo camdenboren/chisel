@@ -19,7 +19,7 @@
 </div>
 
 > [!NOTE]
-> `chisel` is built for **biofeedback-driven hypertrophy training**. Pump, soreness, joint pain, volume, and logged performance drive weights, reps, and weekly volume across mesocycles. Powerlifting meet prep / 1RM peaking and nutrition tracking are out of scope.
+> `chisel` is built for **hypertrophy**. Powerlifting meet prep / 1RM peaking and nutrition tracking are out of scope.
 
 ## Features
 
@@ -148,17 +148,18 @@ The container listens on `8090` and stores state in `/data`.
 ### NixOS
 
 ```nix
-{
-  inputs.chisel.url = "github:camdenboren/chisel";
-  inputs.chisel.inputs.nixpkgs.follows = "nixpkgs";
+# in your `flake.nix`
+inputs.chisel.url = "github:camdenboren/chisel";
+inputs.chisel.inputs.nixpkgs.follows = "nixpkgs";
 
-  services.chisel = {
-    enable = true;
-    host = "0.0.0.0";
-    port = 8090;
-    openFirewall = true;
-  };
-}
+# somewhere in your configuration
+imports = [ inputs.chisel.nixosModules.default ];
+services.chisel = {
+  enable = true;
+  host = "0.0.0.0";
+  port = 8090;
+  openFirewall = true;
+};
 ```
 
 The module runs as the `chisel` user and stores data in `/var/lib/chisel`.
