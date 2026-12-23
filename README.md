@@ -125,6 +125,8 @@ WantedBy=multi-user.target
 
 Security defaults: same-origin CORS (pass `--origins` for a separate frontend origin), `no-store` API responses, CSP/security headers, bearer-only auth, and per-IP auth rate limiting.
 
+Chisel writes startup, auth, and API request logs to stderr (captured by journald under systemd). Set `CHISEL_LOG_LEVEL=debug`, `warn`, or `error` to adjust verbosity. Headers, query strings, request bodies, tokens, and passwords are not logged.
+
 All state lives in `--dir`. Create a PocketBase admin for `/_/` with:
 
 ```bash
