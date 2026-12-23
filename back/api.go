@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -246,9 +247,11 @@ var authRateLimiter = struct {
 }{entries: make(map[string]authRateEntry)}
 
 func checkAuthAttempt(e *core.RequestEvent) error {
-	if allowAuthAttempt(e.RealIP()) {
+	ip := e.RealIP()
+	if allowAuthAttempt(ip) {
 		return nil
 	}
+	slog.Warn("auth rate limited", "ip", ip, "path", e.Request.URL.Path)
 	e.Response.Header().Set("Retry-After", "900")
 	return jsonError(e, http.StatusTooManyRequests, "too many authentication attempts; try again later")
 }
@@ -345,6 +348,7 @@ func registerAuthRoutes(app *pocketbase.PocketBase) {
 				return jsonError(e, http.StatusInternalServerError, "users collection missing")
 			}
 			if _, err := e.App.FindAuthRecordByEmail(usersCol, body.Email); err == nil {
+				slog.Warn("auth register rejected", "reason", "email_in_use", "email", body.Email, "ip", e.RealIP())
 				return jsonError(e, http.StatusConflict, "an account with this email already exists")
 			}
 			rec := core.NewRecord(usersCol)
@@ -361,6 +365,7 @@ func registerAuthRoutes(app *pocketbase.PocketBase) {
 			if err != nil {
 				return jsonError(e, http.StatusInternalServerError, err.Error())
 			}
+			slog.Info("auth register succeeded", "userId", rec.Id, "email", rec.Email(), "ip", e.RealIP())
 			return e.JSON(http.StatusCreated, map[string]any{"token": token, "user": userPayload(rec)})
 		})
 
@@ -379,12 +384,14 @@ func registerAuthRoutes(app *pocketbase.PocketBase) {
 			}
 			rec, err := e.App.FindAuthRecordByEmail(usersCol, body.Email)
 			if err != nil || rec == nil || !rec.ValidatePassword(body.Password) {
+				slog.Warn("auth login failed", "email", body.Email, "ip", e.RealIP())
 				return jsonError(e, http.StatusUnauthorized, "invalid email or password")
 			}
 			token, err := rec.NewAuthToken()
 			if err != nil {
 				return jsonError(e, http.StatusInternalServerError, err.Error())
 			}
+			slog.Info("auth login succeeded", "userId", rec.Id, "email", rec.Email(), "ip", e.RealIP())
 			return e.JSON(http.StatusOK, map[string]any{"token": token, "user": userPayload(rec)})
 		})
 
