@@ -152,6 +152,7 @@ export function WorkoutView({
   onUpdate: (meso: Mesocycle, immediate?: boolean) => void;
   onSummary: () => void;
 }) {
+  const [navStep, setNavStep] = React.useState<"day" | "week">("day");
   const [weekIdx, setWeekIdx] = React.useState(
     Math.max(0, meso.currentWeek - 1),
   );
@@ -190,6 +191,37 @@ export function WorkoutView({
 
   const day: MesoDay | undefined = meso.days[dayIdx];
   const currentWeek = weekIdx + 1;
+
+  function goPrevious() {
+    if (navStep === "week") {
+      if (weekIdx > 0) setWeekIdx(weekIdx - 1);
+      return;
+    }
+    if (dayIdx > 0) setDayIdx(dayIdx - 1);
+    else if (weekIdx > 0) {
+      setWeekIdx(weekIdx - 1);
+      setDayIdx(Math.max(0, meso.days.length - 1));
+    }
+  }
+
+  function goNext() {
+    if (navStep === "week") {
+      if (weekIdx < meso.weeks - 1) setWeekIdx(weekIdx + 1);
+      return;
+    }
+    if (dayIdx < meso.days.length - 1) setDayIdx(dayIdx + 1);
+    else if (weekIdx < meso.weeks - 1) {
+      setWeekIdx(weekIdx + 1);
+      setDayIdx(0);
+    }
+  }
+
+  const atNavStart =
+    navStep === "week" ? weekIdx === 0 : weekIdx === 0 && dayIdx === 0;
+  const atNavEnd =
+    navStep === "week"
+      ? weekIdx >= meso.weeks - 1
+      : weekIdx >= meso.weeks - 1 && dayIdx >= meso.days.length - 1;
 
   function updateMeso(mutator: (m: Mesocycle) => void, immediate = false) {
     const next = deepClone(meso);
@@ -508,35 +540,45 @@ export function WorkoutView({
           </div>
         </div>
         <div className="flex items-center gap-1">
+          <div
+            className="flex items-center gap-0.5 rounded-md border bg-background p-0.5"
+            role="group"
+            aria-label="Navigation step"
+          >
+            {(["day", "week"] as const).map((step) => (
+              <button
+                key={step}
+                type="button"
+                aria-pressed={navStep === step}
+                data-testid={`nav-step-${step}`}
+                onClick={() => setNavStep(step)}
+                className={`rounded-sm px-2 py-1 text-[10px] font-medium tracking-wide uppercase transition-colors ${
+                  navStep === step
+                    ? "bg-secondary text-secondary-foreground"
+                    : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                }`}
+              >
+                {step}
+              </button>
+            ))}
+          </div>
           <Button
             variant="outline"
             size="icon-sm"
-            disabled={weekIdx === 0 && dayIdx === 0}
-            onClick={() => {
-              if (dayIdx > 0) setDayIdx(dayIdx - 1);
-              else if (weekIdx > 0) {
-                setWeekIdx(weekIdx - 1);
-                setDayIdx(Math.max(0, meso.days.length - 1));
-              }
-            }}
-            aria-label="Previous workout"
+            disabled={atNavStart}
+            onClick={goPrevious}
+            aria-label={
+              navStep === "week" ? "Previous week" : "Previous workout"
+            }
           >
             <ChevronLeft className="size-4" />
           </Button>
           <Button
             variant="outline"
             size="icon-sm"
-            disabled={
-              weekIdx >= meso.weeks - 1 && dayIdx >= meso.days.length - 1
-            }
-            onClick={() => {
-              if (dayIdx < meso.days.length - 1) setDayIdx(dayIdx + 1);
-              else if (weekIdx < meso.weeks - 1) {
-                setWeekIdx(weekIdx + 1);
-                setDayIdx(0);
-              }
-            }}
-            aria-label="Next workout"
+            disabled={atNavEnd}
+            onClick={goNext}
+            aria-label={navStep === "week" ? "Next week" : "Next workout"}
           >
             <ChevronRight className="size-4" />
           </Button>
@@ -620,15 +662,7 @@ export function WorkoutView({
               <DropdownMenuItem onSelect={resetCurrentDay}>
                 <RotateCcw className="size-4" /> Reset
               </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => {
-                  if (dayIdx < meso.days.length - 1) setDayIdx(dayIdx + 1);
-                  else if (weekIdx < meso.weeks - 1) {
-                    setWeekIdx(weekIdx + 1);
-                    setDayIdx(0);
-                  }
-                }}
-              >
+              <DropdownMenuItem onSelect={goNext}>
                 <Flag className="size-4" /> End
               </DropdownMenuItem>
             </DropdownMenuContent>
