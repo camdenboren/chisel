@@ -25,6 +25,7 @@ import {
   defaultDayNames,
 } from "@/util/types";
 import { inferIntensity, uid } from "@/util/progression";
+import { fromDateInputValue, toDateInputValue } from "@/util/date";
 import { Button } from "@/comp/ui/button";
 import { Input } from "@/comp/ui/input";
 import { NumberInput } from "@/comp/ui/number-input";
@@ -104,6 +105,9 @@ export function BuilderView({
   const [weeks, setWeeks] = React.useState(initialWeeks);
   const [units, setUnits] = React.useState(initialUnits);
   const [goal, setGoal] = React.useState(initialGoal);
+  const [startDate, setStartDate] = React.useState(() =>
+    toDateInputValue(new Date().toISOString()),
+  );
   const [deloadWeightCut, setDeloadWeightCut] = React.useState(
     settings.deloadWeightCut || "none",
   );
@@ -249,6 +253,7 @@ export function BuilderView({
         goal,
         units,
         weeks,
+        startedAt: fromDateInputValue(startDate),
         sourceTemplate,
         intraJumpPercent: settings.intraJumpPercents[goal] ?? 0,
         interJumpPercent: settings.interJumpPercents[goal] ?? 0,
@@ -759,6 +764,18 @@ export function BuilderView({
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Upper Body Emphasis"
               />
+            </div>
+            <div className="space-y-2">
+              <Label>Start date</Label>
+              <Input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                data-testid="mesocycle-start-date-input"
+              />
+              <p className="text-xs text-muted-foreground">
+                Choose a future date to plan ahead.
+              </p>
             </div>
             <div className="space-y-2">
               <Label>How many weeks will you train (including deload)?</Label>

@@ -436,6 +436,7 @@ type CreateMesocycleRequest struct {
 	Goal             string     `json:"goal"`
 	Units            string     `json:"units"`
 	Weeks            int        `json:"weeks"`
+	StartedAt        string     `json:"startedAt,omitempty"`
 	SourceTemplate   string     `json:"sourceTemplate,omitempty"`
 	IntraJumpPercent *float64   `json:"intraJumpPercent,omitempty"`
 	InterJumpPercent *float64   `json:"interJumpPercent,omitempty"`
@@ -523,7 +524,7 @@ func CreateMesocycleFromDraft(req CreateMesocycleRequest, state State) Mesocycle
 		Units:            units,
 		Weeks:            weeks,
 		CreatedAt:        nowISO(),
-		StartedAt:        nowISO(),
+		StartedAt:        normalizeStartDate(req.StartedAt),
 		Status:           "active",
 		SourceTemplate:   req.SourceTemplate,
 		IntraJumpPercent: intraJump,
