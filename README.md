@@ -77,6 +77,7 @@ Implementation notes: [front/README.md](./front/README.md) and [back/README.md](
 ## Tests & CI
 
 - Go unit tests: `cd back && go test ./...`
+- Frontend unit/contract tests: `cd front && npm run test:unit`
 - Frontend lint/format: `cd front && npm run lint` / `npm run format`
 - Cypress e2e: `./script/e2e`
 - NixOS tests: `nix build .#checks.x86_64-linux.{nixosModule,nixosNginx,nixosCypress}`

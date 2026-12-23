@@ -1,16 +1,7 @@
 // SPDX-FileCopyrightText: Camden Boren
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type {
-  Biofeedback,
-  BootstrapData,
-  CreateMesocycleRequest,
-  Exercise,
-  Mesocycle,
-  Settings,
-  State,
-  Template,
-} from "@/util/types";
+import type { BootstrapData, State } from "@/util/types";
 
 const TOKEN_KEY = "chisel-token";
 
@@ -24,9 +15,11 @@ export function setToken(token: string | null) {
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  data: unknown;
+  constructor(message: string, status: number, data: unknown = null) {
     super(message);
     this.status = status;
+    this.data = data;
   }
 }
 
@@ -56,7 +49,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       typeof data === "object" && data && "error" in data
         ? String((data as { error: unknown }).error)
         : `Request failed (${res.status})`;
-    throw new ApiError(msg, res.status);
+    throw new ApiError(msg, res.status, data);
   }
   return data as T;
 }
@@ -88,91 +81,5 @@ export const api = {
       method: "PUT",
       body: JSON.stringify(state),
     });
-  },
-  saveSettings(settings: Settings) {
-    return request<{ settings: Settings }>("/api/app/settings", {
-      method: "PUT",
-      body: JSON.stringify(settings),
-    });
-  },
-  createExercise(ex: Partial<Exercise>) {
-    return request<{ exercise: Exercise; state: State }>("/api/app/exercises", {
-      method: "POST",
-      body: JSON.stringify(ex),
-    });
-  },
-  updateExercise(id: string, ex: Partial<Exercise>) {
-    return request<{ exercise: Exercise; state: State }>(
-      `/api/app/exercises/${id}`,
-      {
-        method: "PUT",
-        body: JSON.stringify(ex),
-      },
-    );
-  },
-  deleteExercise(id: string) {
-    return request<{ state: State }>(`/api/app/exercises/${id}`, {
-      method: "DELETE",
-    });
-  },
-  createTemplate(tpl: Partial<Template>) {
-    return request<{ template: Template; state: State }>("/api/app/templates", {
-      method: "POST",
-      body: JSON.stringify(tpl),
-    });
-  },
-  updateTemplate(id: string, tpl: Partial<Template>) {
-    return request<{ template: Template; state: State }>(
-      `/api/app/templates/${id}`,
-      {
-        method: "PUT",
-        body: JSON.stringify(tpl),
-      },
-    );
-  },
-  deleteTemplate(id: string) {
-    return request<{ state: State }>(`/api/app/templates/${id}`, {
-      method: "DELETE",
-    });
-  },
-  createMesocycle(req: CreateMesocycleRequest) {
-    return request<{ mesocycle: Mesocycle; state: State }>(
-      "/api/app/mesocycles",
-      {
-        method: "POST",
-        body: JSON.stringify(req),
-      },
-    );
-  },
-  updateMesocycle(m: Mesocycle) {
-    return request<{ mesocycle: Mesocycle; state: State }>(
-      `/api/app/mesocycles/${m.id}`,
-      {
-        method: "PUT",
-        body: JSON.stringify(m),
-      },
-    );
-  },
-  deleteMesocycle(id: string) {
-    return request<{ state: State }>(`/api/app/mesocycles/${id}`, {
-      method: "DELETE",
-    });
-  },
-  nextMesocycle(id: string) {
-    return request<{ mesocycle: Mesocycle; state: State }>(
-      `/api/app/mesocycles/${id}/next`,
-      {
-        method: "POST",
-      },
-    );
-  },
-  calculateSets(payload: { sets: number; feedback: Biofeedback }) {
-    return request<{ sets: number; recommendedSets: number }>(
-      "/api/app/calculate-sets",
-      {
-        method: "POST",
-        body: JSON.stringify(payload),
-      },
-    );
   },
 };

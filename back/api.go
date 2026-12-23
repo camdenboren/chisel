@@ -91,6 +91,7 @@ func normalizeJumpPercents(current, defaults map[string]float64) map[string]floa
 }
 
 func normalizeState(s *State) {
+	s.SchemaVersion = currentSchemaVersion
 	if s.CustomExercises == nil {
 		s.CustomExercises = []Exercise{}
 	}
@@ -143,7 +144,9 @@ func loadState(app core.App, userID string) (State, *core.Record, error) {
 			if err := app.Save(rec); err != nil {
 				return State{}, nil, err
 			}
-			return DefaultState(), rec, nil
+			state := DefaultState()
+			normalizeState(&state)
+			return state, rec, nil
 		}
 		return State{}, nil, err
 	}
@@ -179,6 +182,48 @@ func normalizeExercise(ex *Exercise) error {
 	}
 	if ex.WeightIncrement <= 0 {
 		ex.WeightIncrement = 5
+	}
+	return nil
+}
+
+func normalizeTemplate(t *Template) error {
+	t.Name = strings.TrimSpace(t.Name)
+	if t.Name == "" {
+		return errors.New("template name is required")
+	}
+	if t.DaysPerWeek == 0 {
+		t.DaysPerWeek = len(t.Workouts)
+	}
+	if t.Weeks == 0 {
+		t.Weeks = 4
+	}
+	if t.Category == "" {
+		t.Category = "Custom"
+	}
+	if t.Sex == "" {
+		t.Sex = "All"
+	}
+	t.BuiltIn = false
+	return nil
+}
+
+// normalizeStateContent applies the same validation/defaults to custom exercises
+// and templates regardless of whether they arrive through a full state sync.
+func normalizeStateContent(s *State) error {
+	for i := range s.CustomExercises {
+		ex := s.CustomExercises[i]
+		ex.Custom = true
+		if err := normalizeExercise(&ex); err != nil {
+			return fmt.Errorf("custom exercise %q: %w", ex.ID, err)
+		}
+		s.CustomExercises[i] = ex
+	}
+	for i := range s.Templates {
+		tpl := s.Templates[i]
+		if err := normalizeTemplate(&tpl); err != nil {
+			return fmt.Errorf("template %q: %w", tpl.ID, err)
+		}
+		s.Templates[i] = tpl
 	}
 	return nil
 }
@@ -286,29 +331,6 @@ func allowAuthAttempt(ip string) bool {
 	entry.count++
 	authRateLimiter.entries[ip] = entry
 	return true
-}
-
-func updateByID[T any](items []T, id string, replacement T, idOf func(T) string) bool {
-	for i := range items {
-		if idOf(items[i]) == id {
-			items[i] = replacement
-			return true
-		}
-	}
-	return false
-}
-
-func deleteByID[T any](items []T, id string, idOf func(T) string) ([]T, bool) {
-	out := items[:0]
-	found := false
-	for _, item := range items {
-		if idOf(item) == id {
-			found = true
-			continue
-		}
-		out = append(out, item)
-	}
-	return out, found
 }
 
 func userPayload(rec *core.Record) map[string]any {
@@ -437,263 +459,29 @@ func registerAuthRoutes(app *pocketbase.PocketBase) {
 			if err := e.BindBody(&state); err != nil {
 				return jsonError(e, http.StatusBadRequest, "invalid state")
 			}
-			_, rec, err := loadState(e.App, user.Id)
-			if err != nil {
-				return jsonError(e, http.StatusInternalServerError, err.Error())
+			if state.SchemaVersion > currentSchemaVersion {
+				return jsonError(e, http.StatusBadRequest, "unsupported state schema version")
 			}
-			normalizeState(&state)
-			if err := saveState(e.App, rec, state); err != nil {
-				return jsonError(e, http.StatusInternalServerError, err.Error())
-			}
-			return e.JSON(http.StatusOK, map[string]any{"state": state})
-		}))
-
-		r.PUT("/settings", withAuth(func(e *core.RequestEvent, user *core.Record) error {
-			var settings Settings
-			if err := e.BindBody(&settings); err != nil {
-				return jsonError(e, http.StatusBadRequest, "invalid settings")
-			}
-			state, rec, err := loadState(e.App, user.Id)
-			if err != nil {
-				return jsonError(e, http.StatusInternalServerError, err.Error())
-			}
-			state.Settings = settings
-			normalizeState(&state)
-			if err := saveState(e.App, rec, state); err != nil {
-				return jsonError(e, http.StatusInternalServerError, err.Error())
-			}
-			return e.JSON(http.StatusOK, map[string]any{"settings": state.Settings})
-		}))
-
-		// ---- Custom exercises ----
-		r.POST("/exercises", withAuth(func(e *core.RequestEvent, user *core.Record) error {
-			var ex Exercise
-			if err := e.BindBody(&ex); err != nil {
-				return jsonError(e, http.StatusBadRequest, "invalid exercise")
-			}
-			ex.ID = newID("cex")
-			ex.Custom = true
-			if err := normalizeExercise(&ex); err != nil {
+			if err := normalizeStateContent(&state); err != nil {
 				return jsonError(e, http.StatusBadRequest, err.Error())
 			}
-			state, rec, err := loadState(e.App, user.Id)
+			stored, rec, err := loadState(e.App, user.Id)
 			if err != nil {
 				return jsonError(e, http.StatusInternalServerError, err.Error())
 			}
-			state.CustomExercises = append(state.CustomExercises, ex)
-			if err := saveState(e.App, rec, state); err != nil {
-				return jsonError(e, http.StatusInternalServerError, err.Error())
+			if state.Revision != stored.Revision {
+				return e.JSON(http.StatusConflict, map[string]any{
+					"error": "state has changed on another device",
+					"state": stored,
+				})
 			}
-			return e.JSON(http.StatusCreated, map[string]any{"exercise": ex, "state": state})
-		}))
-
-		r.PUT("/exercises/{id}", withAuth(func(e *core.RequestEvent, user *core.Record) error {
-			id := e.Request.PathValue("id")
-			var ex Exercise
-			if err := e.BindBody(&ex); err != nil {
-				return jsonError(e, http.StatusBadRequest, "invalid exercise")
-			}
-			ex.ID = id
-			ex.Custom = true
-			if err := normalizeExercise(&ex); err != nil {
-				return jsonError(e, http.StatusBadRequest, err.Error())
-			}
-			state, rec, err := loadState(e.App, user.Id)
-			if err != nil {
-				return jsonError(e, http.StatusInternalServerError, err.Error())
-			}
-			if !updateByID(state.CustomExercises, id, ex, func(e Exercise) string { return e.ID }) {
-				return jsonError(e, http.StatusNotFound, "exercise not found")
-			}
-			if err := saveState(e.App, rec, state); err != nil {
-				return jsonError(e, http.StatusInternalServerError, err.Error())
-			}
-			return e.JSON(http.StatusOK, map[string]any{"exercise": ex, "state": state})
-		}))
-
-		r.DELETE("/exercises/{id}", withAuth(func(e *core.RequestEvent, user *core.Record) error {
-			id := e.Request.PathValue("id")
-			state, rec, err := loadState(e.App, user.Id)
-			if err != nil {
-				return jsonError(e, http.StatusInternalServerError, err.Error())
-			}
-			var found bool
-			state.CustomExercises, found = deleteByID(state.CustomExercises, id, func(e Exercise) string { return e.ID })
-			if !found {
-				return jsonError(e, http.StatusNotFound, "exercise not found")
-			}
+			normalizeState(&state)
+			state.SchemaVersion = currentSchemaVersion
+			state.Revision = stored.Revision + 1
 			if err := saveState(e.App, rec, state); err != nil {
 				return jsonError(e, http.StatusInternalServerError, err.Error())
 			}
 			return e.JSON(http.StatusOK, map[string]any{"state": state})
-		}))
-
-		// ---- Templates ----
-		r.POST("/templates", withAuth(func(e *core.RequestEvent, user *core.Record) error {
-			var tpl Template
-			if err := e.BindBody(&tpl); err != nil {
-				return jsonError(e, http.StatusBadRequest, "invalid template")
-			}
-			tpl.ID = newID("tpl")
-			tpl.BuiltIn = false
-			if strings.TrimSpace(tpl.Name) == "" {
-				return jsonError(e, http.StatusBadRequest, "template name is required")
-			}
-			if tpl.DaysPerWeek == 0 {
-				tpl.DaysPerWeek = len(tpl.Workouts)
-			}
-			if tpl.Weeks == 0 {
-				tpl.Weeks = 4
-			}
-			if tpl.Category == "" {
-				tpl.Category = "Custom"
-			}
-			if tpl.Sex == "" {
-				tpl.Sex = "All"
-			}
-			state, rec, err := loadState(e.App, user.Id)
-			if err != nil {
-				return jsonError(e, http.StatusInternalServerError, err.Error())
-			}
-			state.Templates = append(state.Templates, tpl)
-			if err := saveState(e.App, rec, state); err != nil {
-				return jsonError(e, http.StatusInternalServerError, err.Error())
-			}
-			return e.JSON(http.StatusCreated, map[string]any{"template": tpl, "state": state})
-		}))
-
-		r.PUT("/templates/{id}", withAuth(func(e *core.RequestEvent, user *core.Record) error {
-			id := e.Request.PathValue("id")
-			var tpl Template
-			if err := e.BindBody(&tpl); err != nil {
-				return jsonError(e, http.StatusBadRequest, "invalid template")
-			}
-			state, rec, err := loadState(e.App, user.Id)
-			if err != nil {
-				return jsonError(e, http.StatusInternalServerError, err.Error())
-			}
-			tpl.ID = id
-			tpl.BuiltIn = false
-			if !updateByID(state.Templates, id, tpl, func(t Template) string { return t.ID }) {
-				return jsonError(e, http.StatusNotFound, "template not found")
-			}
-			if err := saveState(e.App, rec, state); err != nil {
-				return jsonError(e, http.StatusInternalServerError, err.Error())
-			}
-			return e.JSON(http.StatusOK, map[string]any{"template": tpl, "state": state})
-		}))
-
-		r.DELETE("/templates/{id}", withAuth(func(e *core.RequestEvent, user *core.Record) error {
-			id := e.Request.PathValue("id")
-			state, rec, err := loadState(e.App, user.Id)
-			if err != nil {
-				return jsonError(e, http.StatusInternalServerError, err.Error())
-			}
-			var found bool
-			state.Templates, found = deleteByID(state.Templates, id, func(t Template) string { return t.ID })
-			if !found {
-				return jsonError(e, http.StatusNotFound, "template not found")
-			}
-			if err := saveState(e.App, rec, state); err != nil {
-				return jsonError(e, http.StatusInternalServerError, err.Error())
-			}
-			return e.JSON(http.StatusOK, map[string]any{"state": state})
-		}))
-
-		// ---- Mesocycles ----
-		r.POST("/mesocycles", withAuth(func(e *core.RequestEvent, user *core.Record) error {
-			var req CreateMesocycleRequest
-			if err := e.BindBody(&req); err != nil {
-				return jsonError(e, http.StatusBadRequest, "invalid mesocycle request")
-			}
-			state, rec, err := loadState(e.App, user.Id)
-			if err != nil {
-				return jsonError(e, http.StatusInternalServerError, err.Error())
-			}
-			m := CreateMesocycleFromDraft(req, state)
-			state.Mesocycles = append([]Mesocycle{m}, state.Mesocycles...)
-			if err := saveState(e.App, rec, state); err != nil {
-				return jsonError(e, http.StatusInternalServerError, err.Error())
-			}
-			return e.JSON(http.StatusCreated, map[string]any{"mesocycle": m, "state": state})
-		}))
-
-		r.PUT("/mesocycles/{id}", withAuth(func(e *core.RequestEvent, user *core.Record) error {
-			id := e.Request.PathValue("id")
-			var m Mesocycle
-			if err := e.BindBody(&m); err != nil {
-				return jsonError(e, http.StatusBadRequest, "invalid mesocycle")
-			}
-			state, rec, err := loadState(e.App, user.Id)
-			if err != nil {
-				return jsonError(e, http.StatusInternalServerError, err.Error())
-			}
-			m.ID = id
-			HydrateTargets(&m, state.Settings)
-			if !updateByID(state.Mesocycles, id, m, func(m Mesocycle) string { return m.ID }) {
-				return jsonError(e, http.StatusNotFound, "mesocycle not found")
-			}
-			if err := saveState(e.App, rec, state); err != nil {
-				return jsonError(e, http.StatusInternalServerError, err.Error())
-			}
-			return e.JSON(http.StatusOK, map[string]any{"mesocycle": m, "state": state})
-		}))
-
-		r.DELETE("/mesocycles/{id}", withAuth(func(e *core.RequestEvent, user *core.Record) error {
-			id := e.Request.PathValue("id")
-			state, rec, err := loadState(e.App, user.Id)
-			if err != nil {
-				return jsonError(e, http.StatusInternalServerError, err.Error())
-			}
-			var found bool
-			state.Mesocycles, found = deleteByID(state.Mesocycles, id, func(m Mesocycle) string { return m.ID })
-			if !found {
-				return jsonError(e, http.StatusNotFound, "mesocycle not found")
-			}
-			if err := saveState(e.App, rec, state); err != nil {
-				return jsonError(e, http.StatusInternalServerError, err.Error())
-			}
-			return e.JSON(http.StatusOK, map[string]any{"state": state})
-		}))
-
-		r.POST("/mesocycles/{id}/next", withAuth(func(e *core.RequestEvent, user *core.Record) error {
-			id := e.Request.PathValue("id")
-			state, rec, err := loadState(e.App, user.Id)
-			if err != nil {
-				return jsonError(e, http.StatusInternalServerError, err.Error())
-			}
-			var prev *Mesocycle
-			for i := range state.Mesocycles {
-				if state.Mesocycles[i].ID == id {
-					prev = &state.Mesocycles[i]
-					break
-				}
-			}
-			if prev == nil {
-				return jsonError(e, http.StatusNotFound, "mesocycle not found")
-			}
-			next := NextMesocycle(*prev, state.Settings)
-			state.Mesocycles = append([]Mesocycle{next}, state.Mesocycles...)
-			if err := saveState(e.App, rec, state); err != nil {
-				return jsonError(e, http.StatusInternalServerError, err.Error())
-			}
-			return e.JSON(http.StatusCreated, map[string]any{"mesocycle": next, "state": state})
-		}))
-
-		// ---- Biofeedback / set calculator ----
-		r.POST("/calculate-sets", withAuth(func(e *core.RequestEvent, user *core.Record) error {
-			var body struct {
-				Sets     int         `json:"sets"`
-				Feedback Biofeedback `json:"feedback"`
-			}
-			if err := e.BindBody(&body); err != nil {
-				return jsonError(e, http.StatusBadRequest, "invalid feedback")
-			}
-			if body.Sets < 1 {
-				body.Sets = 1
-			}
-			newSets := CalculateSets(body.Sets, MapBiofeedback(body.Feedback))
-			return e.JSON(http.StatusOK, map[string]any{"sets": newSets, "recommendedSets": newSets})
 		}))
 
 		return se.Next()

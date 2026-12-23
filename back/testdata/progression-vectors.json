@@ -1,0 +1,1906 @@
+{
+  "calculateSets": [
+    {
+      "sets": 3,
+      "feedback": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "want": 5
+    },
+    {
+      "sets": 3,
+      "feedback": [
+        4,
+        2,
+        2,
+        1
+      ],
+      "want": 2
+    },
+    {
+      "sets": 3,
+      "feedback": [
+        4,
+        4,
+        2,
+        2
+      ],
+      "want": 1
+    },
+    {
+      "sets": 1,
+      "feedback": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "want": 1
+    },
+    {
+      "sets": 3,
+      "feedback": [
+        3,
+        3,
+        2,
+        1
+      ],
+      "want": 3
+    },
+    {
+      "sets": 2,
+      "feedback": [
+        2,
+        2,
+        1,
+        1
+      ],
+      "want": 3
+    },
+    {
+      "sets": 4,
+      "feedback": [
+        4,
+        3,
+        2,
+        1
+      ],
+      "want": 3
+    }
+  ],
+  "estimateRepsAtWeight": [
+    {
+      "oldReps": 12,
+      "oldWeight": 100,
+      "newWeight": 110,
+      "want": 8
+    },
+    {
+      "oldReps": 20,
+      "oldWeight": 50,
+      "newWeight": 55,
+      "want": 15
+    },
+    {
+      "oldReps": 8,
+      "oldWeight": 185,
+      "newWeight": 195,
+      "want": 6
+    },
+    {
+      "oldReps": 0,
+      "oldWeight": 100,
+      "newWeight": 110,
+      "want": 0
+    }
+  ],
+  "targets": [
+    {
+      "name": "heavy with small weight jump",
+      "exercise": {
+        "id": "heavy",
+        "exerciseId": "",
+        "name": "Bench",
+        "muscle": "Chest",
+        "equipment": "",
+        "repStart": 6,
+        "repEnd": 9,
+        "base10rm": 142,
+        "weightIncrement": 2.5,
+        "isCompound": true,
+        "sets": 2,
+        "weeks": []
+      },
+      "settings": {
+        "units": "lb",
+        "goal": "bulk",
+        "intraJumpPercents": {
+          "bulk": 7.5,
+          "cut": 5,
+          "maintenance": 0
+        },
+        "interJumpPercents": {
+          "bulk": 5,
+          "cut": 2.5,
+          "maintenance": 0
+        },
+        "maintenanceMuscles": [],
+        "theme": "dark",
+        "mesocycleWeeks": 5,
+        "deloadWeightCut": "none",
+        "addRepMaxJumpPercent": 2.5,
+        "compoundRir": {
+          "start": 3,
+          "end": 0,
+          "configured": true
+        },
+        "isolationRir": {
+          "start": 3,
+          "end": 0,
+          "configured": true
+        }
+      },
+      "weeks": 5,
+      "intraJumpPercent": 7.5,
+      "want": {
+        "label": "Heavy",
+        "baseMultiplier": 0.95,
+        "weeklyIncrement": 0.024999999999999998,
+        "weights": [
+          135,
+          137.5,
+          142.5,
+          145,
+          135
+        ],
+        "reps": [
+          6,
+          7,
+          7,
+          8,
+          3
+        ],
+        "rirs": [
+          3,
+          2,
+          1,
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "name": "moderate ramp",
+      "exercise": {
+        "id": "moderate",
+        "exerciseId": "",
+        "name": "Skull",
+        "muscle": "Triceps",
+        "equipment": "",
+        "repStart": 12,
+        "repEnd": 15,
+        "base10rm": 52.5,
+        "weightIncrement": 5,
+        "isCompound": false,
+        "sets": 2,
+        "weeks": []
+      },
+      "settings": {
+        "units": "lb",
+        "goal": "bulk",
+        "intraJumpPercents": {
+          "bulk": 7.5,
+          "cut": 5,
+          "maintenance": 0
+        },
+        "interJumpPercents": {
+          "bulk": 5,
+          "cut": 2.5,
+          "maintenance": 0
+        },
+        "maintenanceMuscles": [],
+        "theme": "dark",
+        "mesocycleWeeks": 5,
+        "deloadWeightCut": "none",
+        "addRepMaxJumpPercent": 2.5,
+        "compoundRir": {
+          "start": 3,
+          "end": 0,
+          "configured": true
+        },
+        "isolationRir": {
+          "start": 3,
+          "end": 0,
+          "configured": true
+        }
+      },
+      "weeks": 5,
+      "intraJumpPercent": 5,
+      "want": {
+        "label": "Moderate",
+        "baseMultiplier": 0.65,
+        "weeklyIncrement": 0.016666666666666666,
+        "weights": [
+          35,
+          35,
+          35,
+          35,
+          35
+        ],
+        "reps": [
+          12,
+          13,
+          14,
+          15,
+          6
+        ],
+        "rirs": [
+          3,
+          2,
+          1,
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "name": "light ramp",
+      "exercise": {
+        "id": "light",
+        "exerciseId": "",
+        "name": "Raise",
+        "muscle": "Shoulders",
+        "equipment": "",
+        "repStart": 20,
+        "repEnd": 23,
+        "base10rm": 50,
+        "weightIncrement": 5,
+        "isCompound": false,
+        "sets": 2,
+        "weeks": []
+      },
+      "settings": {
+        "units": "lb",
+        "goal": "bulk",
+        "intraJumpPercents": {
+          "bulk": 7.5,
+          "cut": 5,
+          "maintenance": 0
+        },
+        "interJumpPercents": {
+          "bulk": 5,
+          "cut": 2.5,
+          "maintenance": 0
+        },
+        "maintenanceMuscles": [],
+        "theme": "dark",
+        "mesocycleWeeks": 5,
+        "deloadWeightCut": "none",
+        "addRepMaxJumpPercent": 2.5,
+        "compoundRir": {
+          "start": 3,
+          "end": 0,
+          "configured": true
+        },
+        "isolationRir": {
+          "start": 3,
+          "end": 0,
+          "configured": true
+        }
+      },
+      "weeks": 4,
+      "intraJumpPercent": 7.5,
+      "want": {
+        "label": "Light",
+        "baseMultiplier": 0.45,
+        "weeklyIncrement": 0.0375,
+        "weights": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "reps": [
+          20,
+          22,
+          23,
+          10
+        ],
+        "rirs": [
+          3,
+          2,
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "name": "maintenance muscle stays flat",
+      "exercise": {
+        "id": "maintenance",
+        "exerciseId": "",
+        "name": "Curl",
+        "muscle": "Biceps",
+        "equipment": "",
+        "repStart": 12,
+        "repEnd": 15,
+        "base10rm": 70,
+        "weightIncrement": 5,
+        "isCompound": false,
+        "sets": 2,
+        "weeks": []
+      },
+      "settings": {
+        "units": "lb",
+        "goal": "bulk",
+        "intraJumpPercents": {
+          "bulk": 7.5,
+          "cut": 5,
+          "maintenance": 0
+        },
+        "interJumpPercents": {
+          "bulk": 5,
+          "cut": 2.5,
+          "maintenance": 0
+        },
+        "maintenanceMuscles": [
+          "Biceps"
+        ],
+        "theme": "dark",
+        "mesocycleWeeks": 5,
+        "deloadWeightCut": "none",
+        "addRepMaxJumpPercent": 2.5,
+        "compoundRir": {
+          "start": 3,
+          "end": 0,
+          "configured": true
+        },
+        "isolationRir": {
+          "start": 3,
+          "end": 0,
+          "configured": true
+        }
+      },
+      "weeks": 5,
+      "intraJumpPercent": 7.5,
+      "want": {
+        "label": "Moderate",
+        "baseMultiplier": 0.65,
+        "weeklyIncrement": 0.024999999999999998,
+        "weights": [
+          45,
+          45,
+          45,
+          45,
+          45
+        ],
+        "reps": [
+          12,
+          12,
+          12,
+          12,
+          6
+        ],
+        "rirs": [
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      }
+    }
+  ],
+  "hydrate": {
+    "settings": {
+      "units": "lb",
+      "goal": "bulk",
+      "intraJumpPercents": {
+        "bulk": 7.5,
+        "cut": 5,
+        "maintenance": 0
+      },
+      "interJumpPercents": {
+        "bulk": 5,
+        "cut": 2.5,
+        "maintenance": 0
+      },
+      "maintenanceMuscles": [
+        "Biceps"
+      ],
+      "theme": "dark",
+      "mesocycleWeeks": 5,
+      "deloadWeightCut": "none",
+      "addRepMaxJumpPercent": 2.5,
+      "compoundRir": {
+        "start": 3,
+        "end": 0,
+        "configured": true
+      },
+      "isolationRir": {
+        "start": 3,
+        "end": 0,
+        "configured": true
+      }
+    },
+    "mesocycle": {
+      "id": "meso_fixture",
+      "name": "Fixture",
+      "goal": "bulk",
+      "units": "lb",
+      "weeks": 5,
+      "daysPerWeek": 2,
+      "currentWeek": 1,
+      "currentDay": 0,
+      "createdAt": "2026-01-01T00:00:00Z",
+      "startedAt": "2026-01-01T00:00:00Z",
+      "status": "active",
+      "intraJumpPercent": 7.5,
+      "interJumpPercent": 5,
+      "deloadWeightCut": "second-half",
+      "days": [
+        {
+          "id": "day1",
+          "name": "Monday",
+          "label": "Upper",
+          "exercises": [
+            {
+              "id": "ex1",
+              "exerciseId": "flat-barbell-bench-press",
+              "name": "Bench",
+              "muscle": "Chest",
+              "secondaryMuscles": [
+                "Triceps"
+              ],
+              "equipment": "Barbell",
+              "repStart": 6,
+              "repEnd": 9,
+              "base10rm": 185,
+              "weightIncrement": 5,
+              "isCompound": true,
+              "sets": 2,
+              "weeks": [
+                {
+                  "week": 1,
+                  "sets": [],
+                  "feedback": {
+                    "joint": 4,
+                    "soreness": 4,
+                    "pump": 1,
+                    "volume": 1
+                  }
+                }
+              ]
+            },
+            {
+              "id": "ex2",
+              "exerciseId": "barbell-curl",
+              "name": "Curl",
+              "muscle": "Biceps",
+              "equipment": "Barbell",
+              "repStart": 12,
+              "repEnd": 15,
+              "base10rm": 70,
+              "weightIncrement": 5,
+              "isCompound": false,
+              "sets": 2,
+              "weeks": []
+            }
+          ]
+        },
+        {
+          "id": "day2",
+          "name": "Thursday",
+          "label": "Upper",
+          "exercises": [
+            {
+              "id": "ex3",
+              "exerciseId": "cable-flye",
+              "name": "Fly",
+              "muscle": "Chest",
+              "equipment": "Cable",
+              "repStart": 12,
+              "repEnd": 15,
+              "base10rm": 30,
+              "weightIncrement": 5,
+              "isCompound": false,
+              "sets": 2,
+              "weeks": [
+                {
+                  "week": 1,
+                  "sets": [],
+                  "feedback": {
+                    "joint": 4,
+                    "soreness": 4,
+                    "pump": 3,
+                    "volume": 3
+                  }
+                }
+              ]
+            },
+            {
+              "id": "ex4",
+              "exerciseId": "preacher-curl",
+              "name": "Preacher",
+              "muscle": "Biceps",
+              "equipment": "Machine",
+              "repStart": 12,
+              "repEnd": 15,
+              "base10rm": 32.5,
+              "weightIncrement": 5,
+              "isCompound": false,
+              "sets": 2,
+              "weeks": []
+            },
+            {
+              "id": "ex5",
+              "exerciseId": "close-grip-bench",
+              "name": "Close Grip",
+              "muscle": "Triceps",
+              "secondaryMuscles": [
+                "Chest"
+              ],
+              "equipment": "Barbell",
+              "repStart": 6,
+              "repEnd": 9,
+              "base10rm": 135,
+              "weightIncrement": 5,
+              "isCompound": true,
+              "sets": 2,
+              "weeks": [
+                {
+                  "week": 1,
+                  "sets": [],
+                  "feedback": {
+                    "joint": 1,
+                    "soreness": 1,
+                    "pump": 4,
+                    "volume": 4
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "want": {
+      "exercises": [
+        {
+          "id": "ex1",
+          "intensityLabel": "Heavy",
+          "intensityMultiplier": 0.95,
+          "rirStart": 3,
+          "rirEnd": 0,
+          "weeks": [
+            {
+              "week": 1,
+              "recommendedSets": 1,
+              "sets": [
+                {
+                  "targetWeight": 175,
+                  "targetReps": 6,
+                  "targetRir": 3,
+                  "weight": 175,
+                  "reps": 6
+                },
+                {
+                  "targetWeight": 175,
+                  "targetReps": 5,
+                  "targetRir": 3,
+                  "weight": 175,
+                  "reps": 5
+                }
+              ]
+            },
+            {
+              "week": 2,
+              "recommendedSets": 0,
+              "sets": [
+                {
+                  "targetWeight": 180,
+                  "targetReps": 6,
+                  "targetRir": 2,
+                  "weight": 180,
+                  "reps": 6
+                },
+                {
+                  "targetWeight": 180,
+                  "targetReps": 5,
+                  "targetRir": 2,
+                  "weight": 180,
+                  "reps": 5
+                }
+              ]
+            },
+            {
+              "week": 3,
+              "recommendedSets": 0,
+              "sets": [
+                {
+                  "targetWeight": 185,
+                  "targetReps": 6,
+                  "targetRir": 1,
+                  "weight": 185,
+                  "reps": 6
+                },
+                {
+                  "targetWeight": 185,
+                  "targetReps": 5,
+                  "targetRir": 1,
+                  "weight": 185,
+                  "reps": 5
+                }
+              ]
+            },
+            {
+              "week": 4,
+              "recommendedSets": 0,
+              "sets": [
+                {
+                  "targetWeight": 190,
+                  "targetReps": 6,
+                  "targetRir": 0,
+                  "weight": 190,
+                  "reps": 6
+                },
+                {
+                  "targetWeight": 190,
+                  "targetReps": 5,
+                  "targetRir": 0,
+                  "weight": 190,
+                  "reps": 5
+                }
+              ]
+            },
+            {
+              "week": 5,
+              "recommendedSets": 0,
+              "sets": [
+                {
+                  "targetWeight": 175,
+                  "targetReps": 3,
+                  "targetRir": 3,
+                  "weight": 175,
+                  "reps": 3
+                },
+                {
+                  "targetWeight": 175,
+                  "targetReps": 2,
+                  "targetRir": 3,
+                  "weight": 175,
+                  "reps": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ex2",
+          "intensityLabel": "Maintenance",
+          "intensityMultiplier": 0.65,
+          "rirStart": 3,
+          "rirEnd": 0,
+          "weeks": [
+            {
+              "week": 1,
+              "recommendedSets": 0,
+              "sets": [
+                {
+                  "targetWeight": 45,
+                  "targetReps": 12,
+                  "targetRir": 3,
+                  "weight": 45,
+                  "reps": 12
+                },
+                {
+                  "targetWeight": 45,
+                  "targetReps": 10,
+                  "targetRir": 3,
+                  "weight": 45,
+                  "reps": 10
+                }
+              ]
+            },
+            {
+              "week": 2,
+              "recommendedSets": 0,
+              "sets": [
+                {
+                  "targetWeight": 45,
+                  "targetReps": 12,
+                  "targetRir": 3,
+                  "weight": 45,
+                  "reps": 12
+                },
+                {
+                  "targetWeight": 45,
+                  "targetReps": 10,
+                  "targetRir": 3,
+                  "weight": 45,
+                  "reps": 10
+                }
+              ]
+            },
+            {
+              "week": 3,
+              "recommendedSets": 0,
+              "sets": [
+                {
+                  "targetWeight": 45,
+                  "targetReps": 12,
+                  "targetRir": 3,
+                  "weight": 45,
+                  "reps": 12
+                },
+                {
+                  "targetWeight": 45,
+                  "targetReps": 10,
+                  "targetRir": 3,
+                  "weight": 45,
+                  "reps": 10
+                }
+              ]
+            },
+            {
+              "week": 4,
+              "recommendedSets": 0,
+              "sets": [
+                {
+                  "targetWeight": 45,
+                  "targetReps": 12,
+                  "targetRir": 3,
+                  "weight": 45,
+                  "reps": 12
+                },
+                {
+                  "targetWeight": 45,
+                  "targetReps": 10,
+                  "targetRir": 3,
+                  "weight": 45,
+                  "reps": 10
+                }
+              ]
+            },
+            {
+              "week": 5,
+              "recommendedSets": 0,
+              "sets": [
+                {
+                  "targetWeight": 45,
+                  "targetReps": 6,
+                  "targetRir": 3,
+                  "weight": 45,
+                  "reps": 6
+                },
+                {
+                  "targetWeight": 45,
+                  "targetReps": 5,
+                  "targetRir": 3,
+                  "weight": 45,
+                  "reps": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ex3",
+          "intensityLabel": "Moderate",
+          "intensityMultiplier": 0.65,
+          "rirStart": 3,
+          "rirEnd": 0,
+          "weeks": [
+            {
+              "week": 1,
+              "recommendedSets": 2,
+              "sets": [
+                {
+                  "targetWeight": 20,
+                  "targetReps": 12,
+                  "targetRir": 3,
+                  "weight": 20,
+                  "reps": 12
+                },
+                {
+                  "targetWeight": 20,
+                  "targetReps": 10,
+                  "targetRir": 3,
+                  "weight": 20,
+                  "reps": 10
+                }
+              ]
+            },
+            {
+              "week": 2,
+              "recommendedSets": 0,
+              "sets": [
+                {
+                  "targetWeight": 20,
+                  "targetReps": 13,
+                  "targetRir": 2,
+                  "weight": 20,
+                  "reps": 13
+                },
+                {
+                  "targetWeight": 20,
+                  "targetReps": 11,
+                  "targetRir": 2,
+                  "weight": 20,
+                  "reps": 11
+                }
+              ]
+            },
+            {
+              "week": 3,
+              "recommendedSets": 0,
+              "sets": [
+                {
+                  "targetWeight": 20,
+                  "targetReps": 14,
+                  "targetRir": 1,
+                  "weight": 20,
+                  "reps": 14
+                },
+                {
+                  "targetWeight": 20,
+                  "targetReps": 12,
+                  "targetRir": 1,
+                  "weight": 20,
+                  "reps": 12
+                }
+              ]
+            },
+            {
+              "week": 4,
+              "recommendedSets": 0,
+              "sets": [
+                {
+                  "targetWeight": 20,
+                  "targetReps": 15,
+                  "targetRir": 0,
+                  "weight": 20,
+                  "reps": 15
+                },
+                {
+                  "targetWeight": 20,
+                  "targetReps": 13,
+                  "targetRir": 0,
+                  "weight": 20,
+                  "reps": 13
+                }
+              ]
+            },
+            {
+              "week": 5,
+              "recommendedSets": 0,
+              "sets": [
+                {
+                  "targetWeight": 10,
+                  "targetReps": 6,
+                  "targetRir": 3,
+                  "weight": 10,
+                  "reps": 6
+                },
+                {
+                  "targetWeight": 10,
+                  "targetReps": 5,
+                  "targetRir": 3,
+                  "weight": 10,
+                  "reps": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ex4",
+          "intensityLabel": "Maintenance",
+          "intensityMultiplier": 0.65,
+          "rirStart": 3,
+          "rirEnd": 0,
+          "weeks": [
+            {
+              "week": 1,
+              "recommendedSets": 0,
+              "sets": [
+                {
+                  "targetWeight": 20,
+                  "targetReps": 12,
+                  "targetRir": 3,
+                  "weight": 20,
+                  "reps": 12
+                },
+                {
+                  "targetWeight": 20,
+                  "targetReps": 10,
+                  "targetRir": 3,
+                  "weight": 20,
+                  "reps": 10
+                }
+              ]
+            },
+            {
+              "week": 2,
+              "recommendedSets": 0,
+              "sets": [
+                {
+                  "targetWeight": 20,
+                  "targetReps": 12,
+                  "targetRir": 3,
+                  "weight": 20,
+                  "reps": 12
+                },
+                {
+                  "targetWeight": 20,
+                  "targetReps": 10,
+                  "targetRir": 3,
+                  "weight": 20,
+                  "reps": 10
+                }
+              ]
+            },
+            {
+              "week": 3,
+              "recommendedSets": 0,
+              "sets": [
+                {
+                  "targetWeight": 20,
+                  "targetReps": 12,
+                  "targetRir": 3,
+                  "weight": 20,
+                  "reps": 12
+                },
+                {
+                  "targetWeight": 20,
+                  "targetReps": 10,
+                  "targetRir": 3,
+                  "weight": 20,
+                  "reps": 10
+                }
+              ]
+            },
+            {
+              "week": 4,
+              "recommendedSets": 0,
+              "sets": [
+                {
+                  "targetWeight": 20,
+                  "targetReps": 12,
+                  "targetRir": 3,
+                  "weight": 20,
+                  "reps": 12
+                },
+                {
+                  "targetWeight": 20,
+                  "targetReps": 10,
+                  "targetRir": 3,
+                  "weight": 20,
+                  "reps": 10
+                }
+              ]
+            },
+            {
+              "week": 5,
+              "recommendedSets": 0,
+              "sets": [
+                {
+                  "targetWeight": 10,
+                  "targetReps": 6,
+                  "targetRir": 3,
+                  "weight": 10,
+                  "reps": 6
+                },
+                {
+                  "targetWeight": 10,
+                  "targetReps": 5,
+                  "targetRir": 3,
+                  "weight": 10,
+                  "reps": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ex5",
+          "intensityLabel": "Heavy",
+          "intensityMultiplier": 0.95,
+          "rirStart": 3,
+          "rirEnd": 0,
+          "weeks": [
+            {
+              "week": 1,
+              "recommendedSets": 1,
+              "sets": [
+                {
+                  "targetWeight": 130,
+                  "targetReps": 6,
+                  "targetRir": 3,
+                  "weight": 130,
+                  "reps": 6
+                },
+                {
+                  "targetWeight": 130,
+                  "targetReps": 5,
+                  "targetRir": 3,
+                  "weight": 130,
+                  "reps": 5
+                }
+              ]
+            },
+            {
+              "week": 2,
+              "recommendedSets": 0,
+              "sets": [
+                {
+                  "targetWeight": 130,
+                  "targetReps": 7,
+                  "targetRir": 2,
+                  "weight": 130,
+                  "reps": 7
+                },
+                {
+                  "targetWeight": 130,
+                  "targetReps": 6,
+                  "targetRir": 2,
+                  "weight": 130,
+                  "reps": 6
+                }
+              ]
+            },
+            {
+              "week": 3,
+              "recommendedSets": 0,
+              "sets": [
+                {
+                  "targetWeight": 135,
+                  "targetReps": 7,
+                  "targetRir": 1,
+                  "weight": 135,
+                  "reps": 7
+                },
+                {
+                  "targetWeight": 135,
+                  "targetReps": 6,
+                  "targetRir": 1,
+                  "weight": 135,
+                  "reps": 6
+                }
+              ]
+            },
+            {
+              "week": 4,
+              "recommendedSets": 0,
+              "sets": [
+                {
+                  "targetWeight": 140,
+                  "targetReps": 7,
+                  "targetRir": 0,
+                  "weight": 140,
+                  "reps": 7
+                },
+                {
+                  "targetWeight": 140,
+                  "targetReps": 6,
+                  "targetRir": 0,
+                  "weight": 140,
+                  "reps": 6
+                }
+              ]
+            },
+            {
+              "week": 5,
+              "recommendedSets": 0,
+              "sets": [
+                {
+                  "targetWeight": 65,
+                  "targetReps": 3,
+                  "targetRir": 3,
+                  "weight": 65,
+                  "reps": 3
+                },
+                {
+                  "targetWeight": 65,
+                  "targetReps": 2,
+                  "targetRir": 3,
+                  "weight": 65,
+                  "reps": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "next": {
+    "settings": {
+      "units": "lb",
+      "goal": "bulk",
+      "intraJumpPercents": {
+        "bulk": 7.5,
+        "cut": 5,
+        "maintenance": 0
+      },
+      "interJumpPercents": {
+        "bulk": 5,
+        "cut": 2.5,
+        "maintenance": 0
+      },
+      "maintenanceMuscles": [
+        "Biceps"
+      ],
+      "theme": "dark",
+      "mesocycleWeeks": 5,
+      "deloadWeightCut": "none",
+      "addRepMaxJumpPercent": 2.5,
+      "compoundRir": {
+        "start": 3,
+        "end": 0,
+        "configured": true
+      },
+      "isolationRir": {
+        "start": 3,
+        "end": 0,
+        "configured": true
+      }
+    },
+    "mesocycle": {
+      "id": "meso_next_fixture",
+      "name": "Next Fixture",
+      "goal": "bulk",
+      "units": "lb",
+      "weeks": 5,
+      "daysPerWeek": 1,
+      "currentWeek": 1,
+      "currentDay": 0,
+      "createdAt": "2026-01-01T00:00:00Z",
+      "startedAt": "2026-01-01T00:00:00Z",
+      "status": "active",
+      "intraJumpPercent": 7.5,
+      "interJumpPercent": 5,
+      "deloadWeightCut": "none",
+      "days": [
+        {
+          "id": "day1",
+          "name": "Monday",
+          "label": "Full Body",
+          "exercises": [
+            {
+              "id": "nheavy",
+              "exerciseId": "flat-barbell-bench-press",
+              "name": "Bench",
+              "muscle": "Chest",
+              "equipment": "Barbell",
+              "repStart": 6,
+              "repEnd": 9,
+              "base10rm": 185,
+              "weightIncrement": 5,
+              "isCompound": true,
+              "rirStart": 3,
+              "sets": 2,
+              "intensityLabel": "Heavy",
+              "intensityMultiplier": 0.95,
+              "weeks": [
+                {
+                  "week": 1,
+                  "sets": [
+                    {
+                      "weight": 175,
+                      "reps": 6,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 175,
+                      "targetReps": 6,
+                      "targetRir": 3
+                    },
+                    {
+                      "weight": 175,
+                      "reps": 5,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 175,
+                      "targetReps": 5,
+                      "targetRir": 3
+                    }
+                  ],
+                  "feedback": {
+                    "joint": 1,
+                    "soreness": 1,
+                    "pump": 1,
+                    "volume": 1
+                  },
+                  "recommendedSets": 3
+                },
+                {
+                  "week": 2,
+                  "sets": [
+                    {
+                      "weight": 180,
+                      "reps": 6,
+                      "done": false,
+                      "rir": 2,
+                      "targetWeight": 180,
+                      "targetReps": 6,
+                      "targetRir": 2
+                    },
+                    {
+                      "weight": 180,
+                      "reps": 5,
+                      "done": false,
+                      "rir": 2,
+                      "targetWeight": 180,
+                      "targetReps": 5,
+                      "targetRir": 2
+                    }
+                  ]
+                },
+                {
+                  "week": 3,
+                  "sets": [
+                    {
+                      "weight": 185,
+                      "reps": 6,
+                      "done": false,
+                      "rir": 1,
+                      "targetWeight": 185,
+                      "targetReps": 6,
+                      "targetRir": 1
+                    },
+                    {
+                      "weight": 185,
+                      "reps": 5,
+                      "done": false,
+                      "rir": 1,
+                      "targetWeight": 185,
+                      "targetReps": 5,
+                      "targetRir": 1
+                    }
+                  ]
+                },
+                {
+                  "week": 4,
+                  "sets": [
+                    {
+                      "weight": 190,
+                      "reps": 6,
+                      "done": false,
+                      "targetWeight": 190,
+                      "targetReps": 6,
+                      "targetRir": 0
+                    },
+                    {
+                      "weight": 190,
+                      "reps": 5,
+                      "done": false,
+                      "targetWeight": 190,
+                      "targetReps": 5,
+                      "targetRir": 0
+                    }
+                  ]
+                },
+                {
+                  "week": 5,
+                  "sets": [
+                    {
+                      "weight": 175,
+                      "reps": 3,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 175,
+                      "targetReps": 3,
+                      "targetRir": 3
+                    },
+                    {
+                      "weight": 175,
+                      "reps": 2,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 175,
+                      "targetReps": 2,
+                      "targetRir": 3
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "nmod",
+              "exerciseId": "barbell-curl",
+              "name": "Bicep Curl",
+              "muscle": "Triceps",
+              "equipment": "Barbell",
+              "repStart": 12,
+              "repEnd": 15,
+              "base10rm": 32.5,
+              "weightIncrement": 5,
+              "isCompound": false,
+              "rirStart": 3,
+              "sets": 2,
+              "intensityLabel": "Moderate",
+              "intensityMultiplier": 0.65,
+              "weeks": [
+                {
+                  "week": 1,
+                  "sets": [
+                    {
+                      "weight": 20,
+                      "reps": 12,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 20,
+                      "targetReps": 12,
+                      "targetRir": 3
+                    },
+                    {
+                      "weight": 20,
+                      "reps": 10,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 20,
+                      "targetReps": 10,
+                      "targetRir": 3
+                    }
+                  ],
+                  "feedback": {
+                    "joint": 4,
+                    "soreness": 4,
+                    "pump": 4,
+                    "volume": 4
+                  },
+                  "recommendedSets": 1
+                },
+                {
+                  "week": 2,
+                  "sets": [
+                    {
+                      "weight": 20,
+                      "reps": 13,
+                      "done": false,
+                      "rir": 2,
+                      "targetWeight": 20,
+                      "targetReps": 13,
+                      "targetRir": 2
+                    },
+                    {
+                      "weight": 20,
+                      "reps": 11,
+                      "done": false,
+                      "rir": 2,
+                      "targetWeight": 20,
+                      "targetReps": 11,
+                      "targetRir": 2
+                    }
+                  ]
+                },
+                {
+                  "week": 3,
+                  "sets": [
+                    {
+                      "weight": 25,
+                      "reps": 13,
+                      "done": false,
+                      "rir": 1,
+                      "targetWeight": 25,
+                      "targetReps": 13,
+                      "targetRir": 1
+                    },
+                    {
+                      "weight": 25,
+                      "reps": 11,
+                      "done": false,
+                      "rir": 1,
+                      "targetWeight": 25,
+                      "targetReps": 11,
+                      "targetRir": 1
+                    }
+                  ]
+                },
+                {
+                  "week": 4,
+                  "sets": [
+                    {
+                      "weight": 25,
+                      "reps": 14,
+                      "done": false,
+                      "targetWeight": 25,
+                      "targetReps": 14,
+                      "targetRir": 0
+                    },
+                    {
+                      "weight": 25,
+                      "reps": 12,
+                      "done": false,
+                      "targetWeight": 25,
+                      "targetReps": 12,
+                      "targetRir": 0
+                    }
+                  ]
+                },
+                {
+                  "week": 5,
+                  "sets": [
+                    {
+                      "weight": 20,
+                      "reps": 6,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 20,
+                      "targetReps": 6,
+                      "targetRir": 3
+                    },
+                    {
+                      "weight": 20,
+                      "reps": 5,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 20,
+                      "targetReps": 5,
+                      "targetRir": 3
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "nlightcross",
+              "exerciseId": "dumbbell-lateral-raise",
+              "name": "Raise",
+              "muscle": "Shoulders",
+              "equipment": "Dumbbell",
+              "repStart": 18,
+              "repEnd": 22,
+              "base10rm": 50,
+              "weightIncrement": 5,
+              "isCompound": false,
+              "rirStart": 3,
+              "sets": 2,
+              "intensityLabel": "Moderate",
+              "intensityMultiplier": 0.65,
+              "weeks": [
+                {
+                  "week": 1,
+                  "sets": [
+                    {
+                      "weight": 35,
+                      "reps": 18,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 35,
+                      "targetReps": 18,
+                      "targetRir": 3
+                    },
+                    {
+                      "weight": 35,
+                      "reps": 16,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 35,
+                      "targetReps": 16,
+                      "targetRir": 3
+                    }
+                  ],
+                  "feedback": {
+                    "joint": 2,
+                    "soreness": 2,
+                    "pump": 2,
+                    "volume": 2
+                  },
+                  "recommendedSets": 3
+                },
+                {
+                  "week": 2,
+                  "sets": [
+                    {
+                      "weight": 35,
+                      "reps": 20,
+                      "done": false,
+                      "rir": 2,
+                      "targetWeight": 35,
+                      "targetReps": 20,
+                      "targetRir": 2
+                    },
+                    {
+                      "weight": 35,
+                      "reps": 18,
+                      "done": false,
+                      "rir": 2,
+                      "targetWeight": 35,
+                      "targetReps": 18,
+                      "targetRir": 2
+                    }
+                  ]
+                },
+                {
+                  "week": 3,
+                  "sets": [
+                    {
+                      "weight": 35,
+                      "reps": 21,
+                      "done": false,
+                      "rir": 1,
+                      "targetWeight": 35,
+                      "targetReps": 21,
+                      "targetRir": 1
+                    },
+                    {
+                      "weight": 35,
+                      "reps": 19,
+                      "done": false,
+                      "rir": 1,
+                      "targetWeight": 35,
+                      "targetReps": 19,
+                      "targetRir": 1
+                    }
+                  ]
+                },
+                {
+                  "week": 4,
+                  "sets": [
+                    {
+                      "weight": 35,
+                      "reps": 22,
+                      "done": false,
+                      "targetWeight": 35,
+                      "targetReps": 22,
+                      "targetRir": 0
+                    },
+                    {
+                      "weight": 35,
+                      "reps": 20,
+                      "done": false,
+                      "targetWeight": 35,
+                      "targetReps": 20,
+                      "targetRir": 0
+                    }
+                  ]
+                },
+                {
+                  "week": 5,
+                  "sets": [
+                    {
+                      "weight": 35,
+                      "reps": 9,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 35,
+                      "targetReps": 9,
+                      "targetRir": 3
+                    },
+                    {
+                      "weight": 35,
+                      "reps": 8,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 35,
+                      "targetReps": 8,
+                      "targetRir": 3
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "nlight",
+              "exerciseId": "cable-lateral-raise",
+              "name": "Cable Raise",
+              "muscle": "Shoulders",
+              "equipment": "Cable",
+              "repStart": 20,
+              "repEnd": 23,
+              "base10rm": 50,
+              "weightIncrement": 5,
+              "isCompound": false,
+              "rirStart": 3,
+              "sets": 2,
+              "intensityLabel": "Light",
+              "intensityMultiplier": 0.45,
+              "weeks": [
+                {
+                  "week": 1,
+                  "sets": [
+                    {
+                      "weight": 25,
+                      "reps": 20,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 25,
+                      "targetReps": 20,
+                      "targetRir": 3
+                    },
+                    {
+                      "weight": 25,
+                      "reps": 17,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 25,
+                      "targetReps": 17,
+                      "targetRir": 3
+                    }
+                  ],
+                  "recommendedSets": 3
+                },
+                {
+                  "week": 2,
+                  "sets": [
+                    {
+                      "weight": 25,
+                      "reps": 21,
+                      "done": false,
+                      "rir": 2,
+                      "targetWeight": 25,
+                      "targetReps": 21,
+                      "targetRir": 2
+                    },
+                    {
+                      "weight": 25,
+                      "reps": 18,
+                      "done": false,
+                      "rir": 2,
+                      "targetWeight": 25,
+                      "targetReps": 18,
+                      "targetRir": 2
+                    }
+                  ]
+                },
+                {
+                  "week": 3,
+                  "sets": [
+                    {
+                      "weight": 25,
+                      "reps": 22,
+                      "done": false,
+                      "rir": 1,
+                      "targetWeight": 25,
+                      "targetReps": 22,
+                      "targetRir": 1
+                    },
+                    {
+                      "weight": 25,
+                      "reps": 19,
+                      "done": false,
+                      "rir": 1,
+                      "targetWeight": 25,
+                      "targetReps": 19,
+                      "targetRir": 1
+                    }
+                  ]
+                },
+                {
+                  "week": 4,
+                  "sets": [
+                    {
+                      "weight": 25,
+                      "reps": 23,
+                      "done": false,
+                      "targetWeight": 25,
+                      "targetReps": 23,
+                      "targetRir": 0
+                    },
+                    {
+                      "weight": 25,
+                      "reps": 20,
+                      "done": false,
+                      "targetWeight": 25,
+                      "targetReps": 20,
+                      "targetRir": 0
+                    }
+                  ]
+                },
+                {
+                  "week": 5,
+                  "sets": [
+                    {
+                      "weight": 25,
+                      "reps": 10,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 25,
+                      "targetReps": 10,
+                      "targetRir": 3
+                    },
+                    {
+                      "weight": 25,
+                      "reps": 8,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 25,
+                      "targetReps": 8,
+                      "targetRir": 3
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "nmaint",
+              "exerciseId": "preacher-curl",
+              "name": "Preacher",
+              "muscle": "Biceps",
+              "equipment": "Machine",
+              "repStart": 12,
+              "repEnd": 15,
+              "base10rm": 32.5,
+              "weightIncrement": 5,
+              "isCompound": false,
+              "rirStart": 3,
+              "sets": 2,
+              "intensityLabel": "Maintenance",
+              "intensityMultiplier": 0.65,
+              "weeks": [
+                {
+                  "week": 1,
+                  "sets": [
+                    {
+                      "weight": 20,
+                      "reps": 12,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 20,
+                      "targetReps": 12,
+                      "targetRir": 3
+                    },
+                    {
+                      "weight": 20,
+                      "reps": 10,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 20,
+                      "targetReps": 10,
+                      "targetRir": 3
+                    }
+                  ]
+                },
+                {
+                  "week": 2,
+                  "sets": [
+                    {
+                      "weight": 20,
+                      "reps": 12,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 20,
+                      "targetReps": 12,
+                      "targetRir": 3
+                    },
+                    {
+                      "weight": 20,
+                      "reps": 10,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 20,
+                      "targetReps": 10,
+                      "targetRir": 3
+                    }
+                  ]
+                },
+                {
+                  "week": 3,
+                  "sets": [
+                    {
+                      "weight": 20,
+                      "reps": 12,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 20,
+                      "targetReps": 12,
+                      "targetRir": 3
+                    },
+                    {
+                      "weight": 20,
+                      "reps": 10,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 20,
+                      "targetReps": 10,
+                      "targetRir": 3
+                    }
+                  ]
+                },
+                {
+                  "week": 4,
+                  "sets": [
+                    {
+                      "weight": 20,
+                      "reps": 12,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 20,
+                      "targetReps": 12,
+                      "targetRir": 3
+                    },
+                    {
+                      "weight": 20,
+                      "reps": 10,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 20,
+                      "targetReps": 10,
+                      "targetRir": 3
+                    }
+                  ]
+                },
+                {
+                  "week": 5,
+                  "sets": [
+                    {
+                      "weight": 20,
+                      "reps": 6,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 20,
+                      "targetReps": 6,
+                      "targetRir": 3
+                    },
+                    {
+                      "weight": 20,
+                      "reps": 5,
+                      "done": false,
+                      "rir": 3,
+                      "targetWeight": 20,
+                      "targetReps": 5,
+                      "targetRir": 3
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "want": {
+      "exercises": [
+        {
+          "id": "nheavy",
+          "base10rm": 195,
+          "repStart": 6,
+          "repEnd": 9,
+          "sets": 4,
+          "intensityLabel": "Heavy",
+          "intensityMultiplier": 0.95
+        },
+        {
+          "id": "nmod",
+          "base10rm": 35,
+          "repStart": 12,
+          "repEnd": 15,
+          "sets": 1,
+          "intensityLabel": "Moderate",
+          "intensityMultiplier": 0.65
+        },
+        {
+          "id": "nlightcross",
+          "base10rm": 55,
+          "repStart": 14,
+          "repEnd": 17,
+          "sets": 3,
+          "intensityLabel": "Moderate",
+          "intensityMultiplier": 0.65
+        },
+        {
+          "id": "nlight",
+          "base10rm": 55,
+          "repStart": 20,
+          "repEnd": 23,
+          "sets": 2,
+          "intensityLabel": "Light",
+          "intensityMultiplier": 0.45
+        },
+        {
+          "id": "nmaint",
+          "base10rm": 32.5,
+          "repStart": 12,
+          "repEnd": 15,
+          "sets": 2,
+          "intensityLabel": "Maintenance",
+          "intensityMultiplier": 0.65
+        }
+      ]
+    }
+  }
+}

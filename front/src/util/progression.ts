@@ -12,9 +12,11 @@ import type {
   RIRRange,
   Settings,
   State,
-} from "@/util/types";
-import { defaultDayNames } from "@/util/types";
-import { deepClone } from "@/util/utils";
+} from "./types.ts";
+import { defaultDayNames } from "./types.ts";
+import { deepClone } from "./utils.ts";
+
+export const SCHEMA_VERSION = 1;
 
 export const DEFAULT_SETTINGS: Settings = {
   units: "lb",
@@ -73,6 +75,8 @@ export function normalizeState(state: State): State {
   for (const meso of mesocycles) hydrateTargets(meso, settings);
   return {
     ...state,
+    schemaVersion: state.schemaVersion || SCHEMA_VERSION,
+    revision: state.revision || 0,
     customExercises: state.customExercises || [],
     templates: state.templates || [],
     mesocycles,
@@ -169,13 +173,12 @@ export function mapBiofeedback(
 }
 
 export function targetsMuscle(
-  ex: Pick<MesoExercise, "muscle" | "secondaryMuscles">,
+  ex: Pick<MesoExercise, "muscle">,
   muscle: string,
 ): boolean {
   const target = muscle.trim().toLowerCase();
   if (!target) return false;
-  if ((ex.muscle || "").trim().toLowerCase() === target) return true;
-  return !!ex.secondaryMuscles?.some((m) => m.trim().toLowerCase() === target);
+  return (ex.muscle || "").trim().toLowerCase() === target;
 }
 
 interface MuscleFeedbackAggregate {
@@ -413,7 +416,7 @@ export function inferIntensity(
 ): { label: string; base: number; inc: number } {
   let label: string;
   let base: number;
-  const repStart = ex.repStart || 12;
+  const repStart = ex.repStart > 0 ? ex.repStart : 12;
   if (repStart < 10) {
     label = "Heavy";
     base = 0.95;
@@ -527,7 +530,7 @@ export function targetReps(
   settings: Settings,
   intraJumpPercent = 0,
 ): number {
-  const start = ex.repStart || 12;
+  const start = ex.repStart > 0 ? ex.repStart : 12;
   const end = ex.repEnd < start ? start : ex.repEnd;
   if (isDeloadWeek(weeks, week)) return Math.max(1, Math.floor(start / 2));
   const tw = trainingWeeks(weeks);

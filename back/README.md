@@ -8,10 +8,11 @@ Single Go binary built on PocketBase. It owns authentication, per-user state per
 ## Structure
 
 - `main.go` — PocketBase bootstrap, collection creation, security headers, static asset caching, and embedded `web/dist` serving
-- `api.go` — auth/app HTTP handlers, state loading/saving, normalization, rate limiting, and CRUD helpers
+- `api.go` — auth/app HTTP handlers, state loading/saving, validation, revision checks, normalization, and rate limiting
 - `models.go` — domain types, defaults, built-in exercise catalog (with video URLs), muscle groups, and built-in templates
 - `progression.go` — set calculator, intensity inference, weekly weight/rep/RIR targets, target hydration, and next-mesocycle generation
-- `progression_test.go` — unit tests for the progression rules
+- `progression_test.go`, `progression_vectors_test.go` — unit tests and shared Go/TS golden vectors (`testdata/progression-vectors.json`)
+- `contract_test.go`, `api_test.go` — wire-shape contract fixture (`testdata/state-shape.json`) and state validation tests
 - `web/dist/` — frontend build copied in before Go compilation (only `.gitkeep` is tracked)
 
 ## Startup and request flow
@@ -33,7 +34,9 @@ PocketBase stores two app collections:
 - `users` — auth collection with email/password and a `name` field (max 120 chars)
 - `user_states` — one record per user: `owner` relation (unique index) plus a JSON `data` column (max 16 MiB)
 
-Direct record CRUD rules are cleared on both collections. All app access goes through `/api/app/*`, where `withAuth` extracts a bearer token, resolves the auth record, and scopes every state read/write to that user. `loadState` creates a default state record on first access, decodes stored JSON, and normalizes the state; `saveState` marshals and persists it. `normalizeState` fills missing settings/arrays, clamps RIR ranges and mesocycle length, and rehydrates all mesocycle targets. Handlers that replace settings or full state normalize explicitly; CRUD handlers reuse the already-normalized state from `loadState`.
+Direct record CRUD rules are cleared on both collections. All app access goes through `/api/app/*`, where `withAuth` extracts a bearer token, resolves the auth record, and scopes every state read/write to that user. `loadState` creates a default state record on first access, decodes stored JSON, and normalizes the state; `saveState` marshals and persists it. `normalizeState` fills missing settings/arrays, clamps RIR ranges and mesocycle length, stamps the current `schemaVersion`, and rehydrates all mesocycle targets.
+
+The app has a single write path: `PUT /api/app/state`. It validates the same custom-exercise and template rules as the rest of the API (`normalizeStateContent`: trimmed required names/muscles, defaults, and http(s)-only video URLs), then compares the client's `revision` with the stored revision. Stale writes return `409 Conflict` with the current server `state` instead of clobbering newer data; successful writes increment `revision`. `State` carries `schemaVersion` (currently `1`) and `revision`.
 
 API requests share a 16 MiB body limit, gzip compression, and `no-store` responses. Register/login enforce 8–71 character passwords, normalize email, and rate-limit attempts per IP (30 per 15 minutes, returning `Retry-After: 900` when exceeded). Custom exercise writes trim name/muscle, require both, default rep/increment fields, and accept only empty or `http(s)` video URLs.
 
@@ -45,12 +48,7 @@ API requests share a 16 MiB body limit, gzip compression, and `no-store` respons
 - `GET /api/app/bootstrap` — user, state, built-in library/templates, muscle groups, server time
 - `GET /api/app/library` — built-in library and muscle groups
 - `GET /api/app/state`, `PUT /api/app/state` — full state read/replace
-- `PUT /api/app/settings` — replace settings (rehydrates mesocycles)
-- `POST /api/app/exercises`, `PUT/DELETE /api/app/exercises/{id}` — custom exercise CRUD
-- `POST /api/app/templates`, `PUT/DELETE /api/app/templates/{id}` — saved template CRUD
-- `POST /api/app/mesocycles`, `PUT/DELETE /api/app/mesocycles/{id}` — mesocycle CRUD (`PUT` rehydrates targets)
-- `POST /api/app/mesocycles/{id}/next` — generate the next mesocycle from feedback/logs
-- `POST /api/app/calculate-sets` — feedback set recommendation
+- No per-entity write routes; all mutations go through `PUT /api/app/state` after local-first edits
 
 ## Domain and progression model
 

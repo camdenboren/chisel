@@ -41,11 +41,12 @@ jobs:
           go test ./...
           go vet ./...
 
-      - name: Frontend install, lint & build
+      - name: Frontend install, lint, unit tests & build
         working-directory: front
         run: |
           npm ci --no-audit --no-fund
           npm run --silent lint
+          npm run --silent test:unit
           npm run build
 
       - name: Embed frontend and build single binary
