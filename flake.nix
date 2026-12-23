@@ -45,6 +45,9 @@
           nixosModule = import ./nix/tests/module.nix {
             inherit pkgs nixosModule;
           };
+          nixosNginx = import ./nix/tests/nginx.nix {
+            inherit pkgs nixosModule;
+          };
           nixosCypress = import ./nix/tests/cypress.nix {
             inherit pkgs nixosModule;
           };

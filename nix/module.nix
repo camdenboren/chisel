@@ -17,6 +17,15 @@ let
   cli = pkgs.writeShellScriptBin "chisel" ''
     exec ${lib.escapeShellArg "${cfg.package}/bin/chisel"} --dir=${lib.escapeShellArg dataDir} "$@"
   '';
+  upstreamHost =
+    if cfg.host == "0.0.0.0" || cfg.host == "" then
+      "127.0.0.1"
+    else if cfg.host == "::" || cfg.host == "[::]" then
+      "[::1]"
+    else if lib.hasInfix ":" cfg.host && !(lib.hasPrefix "[" cfg.host) then
+      "[${cfg.host}]"
+    else
+      cfg.host;
 in
 {
   options.services.chisel = {
@@ -53,6 +62,31 @@ in
       description = "Listening port for chisel.";
     };
 
+    domain = lib.mkOption {
+      type = lib.types.str;
+      default = "";
+      description = "Domain to use for the nginx virtual host. Required when nginx.enable is true.";
+    };
+
+    nginx = {
+      enable = lib.mkEnableOption "a virtualhost to serve chisel through nginx";
+
+      virtualHost = lib.mkOption {
+        type = lib.types.submodule (
+          import "${pkgs.path}/nixos/modules/services/web-servers/nginx/vhost-options.nix" {
+            inherit config lib;
+          }
+        );
+        default = { };
+        example = lib.literalExpression ''
+          {
+            serverAliases = [ "chisel.\${config.networking.domain}" ];
+          }
+        '';
+        description = "Extra configuration for the nginx virtual host of chisel.";
+      };
+    };
+
     openFirewall = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -61,6 +95,13 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = !cfg.nginx.enable || cfg.domain != "";
+        message = "services.chisel.domain must be set when services.chisel.nginx.enable is true.";
+      }
+    ];
+
     users = {
       users = lib.mkIf (cfg.user == defaultUser) {
         ${defaultUser} = {
@@ -79,6 +120,25 @@ in
 
     environment.systemPackages = [ cli ];
 
+    services.nginx = lib.mkIf (cfg.nginx.enable && cfg.domain != "") {
+      enable = lib.mkDefault true;
+      virtualHosts.${cfg.domain} = lib.mkMerge [
+        (lib.mapAttrsRecursive (_: lib.mkDefault) cfg.nginx.virtualHost)
+        {
+          locations."/" = {
+            proxyPass = "http://${upstreamHost}:${toString cfg.port}";
+            # PocketBase streams realtime events over SSE.
+            proxyWebsockets = true;
+            extraConfig = ''
+              proxy_buffering off;
+              # Matches the backend's 16 MiB state/API body limit.
+              client_max_body_size 16m;
+            '';
+          };
+        }
+      ];
+    };
+
     systemd.tmpfiles.rules = [
       "d ${dataDir} 0750 ${cfg.user} ${cfg.group} -"
     ];
@@ -90,6 +150,9 @@ in
 
       serviceConfig = {
         ExecStart = "${cfg.package}/bin/chisel serve --http=${cfg.host}:${toString cfg.port} --dir=${dataDir}";
+        Environment = lib.mkIf cfg.nginx.enable [
+          "CHISEL_TRUSTED_PROXY_HEADERS=X-Real-IP,X-Forwarded-For"
+        ];
         User = cfg.user;
         Group = cfg.group;
         AmbientCapabilities = [ ];
