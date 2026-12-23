@@ -78,8 +78,8 @@ The final week of a multi-week mesocycle is a deload (`trainingWeeks = weeks - 1
 
 - Week 1 uses planned targets; within each week, successive sets target fewer reps: Heavy `-1`, Moderate `-2`, Light `-3`, floored at 1.
 - Each set index autoregulates independently across training weeks: a week’s set target is the previous week’s effective reps for that same set plus the planned delta for that set, so a manual override on set 2 week 3 carries into set 2 week 4 without affecting set 1.
-- Auto-managed reps (zero or equal to their old target) update to new targets; manual overrides are preserved.
-- Deload week reuses week 1's set count, halves week 1's effective first-set reps, applies the per-set rep drops, uses week 1's target weight, and optionally halves the weight for the full week or the second half of days. Deload feedback is ignored by set recommendations and skipped by `latestFeedback`.
+- Auto-managed reps (zero or equal to their old target) update to new targets; manual overrides are preserved. `ignoreForProgression` lets a manual override stay local to its set instead of carrying into later weeks.
+- Deload week reuses week 1's set count, halves each week-1 set's effective reps independently (with per-set manual progression deltas preserved), uses week 1's target weight, and optionally halves the weight for the full week or the second half of days. Deload feedback is ignored by set recommendations and skipped by `latestFeedback`.
 
 ### RIR and biofeedback
 

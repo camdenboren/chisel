@@ -118,15 +118,16 @@ type ExerciseWeek struct {
 }
 
 type SetLog struct {
-	Weight       float64 `json:"weight"`
-	Reps         int     `json:"reps"`
-	Done         bool    `json:"done"`
-	RIR          int     `json:"rir,omitempty"`
-	TargetWeight float64 `json:"targetWeight"`
-	TargetReps   int     `json:"targetReps"`
-	TargetRIR    int     `json:"targetRir"`
-	IsDropSet    bool    `json:"isDropSet,omitempty"`
-	IsMyoRep     bool    `json:"isMyoRep,omitempty"`
+	Weight               float64 `json:"weight"`
+	Reps                 int     `json:"reps"`
+	Done                 bool    `json:"done"`
+	RIR                  int     `json:"rir,omitempty"`
+	TargetWeight         float64 `json:"targetWeight"`
+	TargetReps           int     `json:"targetReps"`
+	TargetRIR            int     `json:"targetRir"`
+	IsDropSet            bool    `json:"isDropSet,omitempty"`
+	IsMyoRep             bool    `json:"isMyoRep,omitempty"`
+	IgnoreForProgression bool    `json:"ignoreForProgression,omitempty"`
 }
 
 // Biofeedback captures joint pain, soreness, pump, and volume feedback.
