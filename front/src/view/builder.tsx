@@ -24,7 +24,7 @@ import {
   MUSCLE_GROUPS,
   defaultDayNames,
 } from "@/util/types";
-import { inferIntensity, uid } from "@/util/progression";
+import { uid } from "@/util/progression";
 import { fromDateInputValue, toDateInputValue } from "@/util/date";
 import { Button } from "@/comp/ui/button";
 import { Input } from "@/comp/ui/input";
@@ -416,15 +416,6 @@ export function BuilderView({
             />
             {day.muscleGroups.map((group, gi) => {
               const def = allExercises.find((e) => e.id === group.exerciseId);
-              const repStartValue = group.repStart ?? def?.repStart ?? 12;
-              const repEndValue = Math.max(
-                repStartValue,
-                group.repEnd ?? def?.repEnd ?? repStartValue + 3,
-              );
-              const intensity = inferIntensity(
-                { repStart: repStartValue },
-                weeks,
-              );
               const dragging =
                 dragSource?.day === di && dragSource.group === gi;
               const dropTarget = dragOver?.day === di && dragOver.group === gi;
@@ -568,45 +559,6 @@ export function BuilderView({
                         data-testid="builder-increment"
                       />
                     </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <Label className="text-[11px] text-muted-foreground">
-                        Rep start
-                      </Label>
-                      <NumberInput
-                        min={1}
-                        step={1}
-                        value={repStartValue}
-                        onChange={(value) =>
-                          updateGroup(di, gi, {
-                            repStart: value,
-                            repEnd: Math.max(value, repEndValue),
-                          })
-                        }
-                        className="h-8"
-                        data-testid="builder-rep-start"
-                      />
-                    </div>
-                    <div>
-                      <Label className="text-[11px] text-muted-foreground">
-                        Rep end
-                      </Label>
-                      <NumberInput
-                        min={repStartValue}
-                        step={1}
-                        value={repEndValue}
-                        onChange={(value) =>
-                          updateGroup(di, gi, { repEnd: value })
-                        }
-                        className="h-8"
-                        data-testid="builder-rep-end"
-                      />
-                    </div>
-                  </div>
-                  <div className="text-[10px] text-muted-foreground">
-                    {intensity.label} intensity ·{" "}
-                    {Math.round(intensity.base * 100)}% 10RM
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>

@@ -533,6 +533,7 @@ func HydrateTargets(m *Mesocycle, settings Settings) {
 						prevReps := effectiveSetReps(prevWeek, si, repDrop, prevFirstReps)
 						setReps = max(1, prevReps+plannedCur-plannedPrev)
 					}
+					wasAutoWeight := s.Weight == 0 || s.Weight == s.TargetWeight
 					wasAutoReps := s.Reps == 0 || s.Reps == s.TargetReps
 					s.TargetWeight = tw
 					s.TargetReps = setReps
@@ -541,8 +542,13 @@ func HydrateTargets(m *Mesocycle, settings Settings) {
 					if s.Weight == 0 && s.Reps == 0 {
 						s.Weight = tw
 						s.Reps = setReps
-					} else if wasAutoReps {
-						s.Reps = setReps
+					} else {
+						if wasAutoWeight {
+							s.Weight = tw
+						}
+						if wasAutoReps {
+							s.Reps = setReps
+						}
 					}
 				}
 				if wi == 0 {

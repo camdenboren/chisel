@@ -620,6 +620,7 @@ export function hydrateTargets(m: Mesocycle, settingsInput: Settings): void {
             );
             setReps = Math.max(1, prevReps + plannedCur - plannedPrev);
           }
+          const wasAutoWeight = !set.weight || set.weight === set.targetWeight;
           const wasAutoReps = !set.reps || set.reps === set.targetReps;
           set.targetWeight = tw;
           set.targetReps = setReps;
@@ -628,8 +629,9 @@ export function hydrateTargets(m: Mesocycle, settingsInput: Settings): void {
           if (!set.weight && !set.reps) {
             set.weight = tw;
             set.reps = setReps;
-          } else if (wasAutoReps) {
-            set.reps = setReps;
+          } else {
+            if (wasAutoWeight) set.weight = tw;
+            if (wasAutoReps) set.reps = setReps;
           }
         }
         if (wi === 0) {

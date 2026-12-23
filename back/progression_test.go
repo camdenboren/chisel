@@ -467,6 +467,55 @@ func TestProgressionIgnoresCompoundFlag(t *testing.T) {
 	}
 }
 
+func TestHydrateTargetsUpdatesIntensityWhenRepStartChanges(t *testing.T) {
+	state := DefaultState()
+	m := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name:  "Dynamic Intensity",
+		Weeks: 4,
+		Days: []DraftDay{{
+			Name: "Monday",
+			MuscleGroups: []DraftMuscleGroup{{
+				Muscle: "Chest", ExerciseID: "flat-barbell-bench-press", Sets: 2,
+				Base10RM: 200, WeightIncrement: 5,
+			}},
+		}},
+	}, state)
+	ex := &m.Days[0].Exercises[0]
+	if ex.IntensityLabel != "Heavy" || ex.Weeks[0].Sets[0].TargetWeight != 190 {
+		t.Fatalf("initial intensity = %s/%v, want Heavy/190", ex.IntensityLabel, ex.Weeks[0].Sets[0].TargetWeight)
+	}
+	ex.RepStart = 12
+	ex.RepEnd = 15
+	HydrateTargets(&m, state.Settings)
+	if ex.IntensityLabel != "Moderate" || ex.IntensityMultiplier != 0.65 {
+		t.Fatalf("updated intensity = %s/%v, want Moderate/0.65", ex.IntensityLabel, ex.IntensityMultiplier)
+	}
+	if got := ex.Weeks[0].Sets[0].TargetWeight; got != 130 {
+		t.Fatalf("updated target weight = %v, want 130", got)
+	}
+	if got := ex.Weeks[0].Sets[0].Weight; got != 130 {
+		t.Fatalf("auto weight = %v, want 130", got)
+	}
+	if got := ex.Weeks[0].Sets[0].TargetReps; got != 12 {
+		t.Fatalf("updated target reps = %d, want 12", got)
+	}
+
+	// Manual weight overrides are preserved when intensity changes.
+	ex.Weeks[1].Sets[0].Weight = 155
+	ex.RepStart = 20
+	ex.RepEnd = 23
+	HydrateTargets(&m, state.Settings)
+	if ex.IntensityLabel != "Light" || ex.IntensityMultiplier != 0.45 {
+		t.Fatalf("updated intensity = %s/%v, want Light/0.45", ex.IntensityLabel, ex.IntensityMultiplier)
+	}
+	if got := ex.Weeks[0].Sets[0].Weight; got != 90 {
+		t.Fatalf("auto weight after light update = %v, want 90", got)
+	}
+	if got := ex.Weeks[1].Sets[0].Weight; got != 155 {
+		t.Fatalf("manual weight override = %v, want 155", got)
+	}
+}
+
 func TestCreateMesocycleStartDate(t *testing.T) {
 	state := DefaultState()
 	m := CreateMesocycleFromDraft(CreateMesocycleRequest{
