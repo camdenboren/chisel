@@ -851,7 +851,7 @@ export default function App() {
       </aside>
 
       <div className="md:pl-60">
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b bg-background/90 px-4 py-3 backdrop-blur-sm md:hidden">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b bg-background/90 pt-[calc(0.75rem_+_env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-3 pl-[max(1rem,env(safe-area-inset-left))] backdrop-blur-sm md:hidden">
           <div className="flex items-center gap-2 font-semibold">
             <Logo className="size-6" /> chisel
           </div>
@@ -873,7 +873,7 @@ export default function App() {
             </Button>
           </div>
         </header>
-        <main className="mx-auto max-w-6xl px-4 py-5 pb-16 sm:px-6 md:py-8">
+        <main className="mx-auto max-w-6xl px-4 pt-5 pb-[calc(4rem_+_env(safe-area-inset-bottom))] sm:px-6 md:py-8">
           {syncStatus !== "synced" && (
             <div
               className="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"
@@ -907,7 +907,7 @@ export default function App() {
 
       {toast && (
         <div
-          className="fixed right-4 bottom-4 z-100 rounded-lg border bg-popover px-4 py-2 text-sm text-popover-foreground shadow-lg"
+          className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-100 rounded-lg border bg-popover px-4 py-2 text-sm text-popover-foreground shadow-lg"
           data-testid="toast"
         >
           {toast}
