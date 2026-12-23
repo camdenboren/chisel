@@ -156,6 +156,244 @@ export function mapBiofeedback(
   ];
 }
 
+export function targetsMuscle(
+  ex: Pick<MesoExercise, "muscle" | "secondaryMuscles">,
+  muscle: string,
+): boolean {
+  const target = muscle.trim().toLowerCase();
+  if (!target) return false;
+  if ((ex.muscle || "").trim().toLowerCase() === target) return true;
+  return !!ex.secondaryMuscles?.some((m) => m.trim().toLowerCase() === target);
+}
+
+interface MuscleFeedbackAggregate {
+  pumpSum: number;
+  pumpCount: number;
+  effortSum: number;
+  effortCount: number;
+  sorenessSum: number;
+  sorenessCount: number;
+  jointSum: number;
+  jointCount: number;
+}
+
+const emptyFeedbackAggregate = (): MuscleFeedbackAggregate => ({
+  pumpSum: 0,
+  pumpCount: 0,
+  effortSum: 0,
+  effortCount: 0,
+  sorenessSum: 0,
+  sorenessCount: 0,
+  jointSum: 0,
+  jointCount: 0,
+});
+
+function addFeedbackToAggregate(
+  agg: MuscleFeedbackAggregate,
+  fb: Biofeedback | undefined,
+) {
+  if (!fb) return;
+  if (fb.pump > 0) {
+    agg.pumpSum += clamp(fb.pump, 1, 4);
+    agg.pumpCount += 1;
+  }
+  const effort = fb.effort && fb.effort > 0 ? fb.effort : fb.volume;
+  if (effort > 0) {
+    agg.effortSum += clamp(effort, 1, 4);
+    agg.effortCount += 1;
+  }
+  if (fb.soreness > 0) {
+    agg.sorenessSum += clamp(fb.soreness, 1, 4);
+    agg.sorenessCount += 1;
+  }
+  if (fb.joint > 0) {
+    agg.jointSum += clamp(fb.joint, 1, 4);
+    agg.jointCount += 1;
+  }
+}
+
+function aggregateValue(sum: number, count: number, fallback = 2): number {
+  if (count === 0) return clamp(fallback, 1, 4);
+  return clamp(Math.round(sum / count), 1, 4);
+}
+
+function mesocycleWeekCount(m: Mesocycle): number {
+  if (m.weeks > 0) return m.weeks;
+  let weeks = 0;
+  for (const day of m.days) {
+    for (const ex of day.exercises) {
+      if (ex.weeks.length > weeks) weeks = ex.weeks.length;
+    }
+  }
+  return weeks;
+}
+
+function aggregateMuscleSessionFeedback(
+  m: Mesocycle,
+  dayIdx: number,
+  weekIdx: number,
+  muscle: string,
+  excludeExerciseId?: string,
+): MuscleFeedbackAggregate {
+  const agg = emptyFeedbackAggregate();
+  const day = m.days[dayIdx];
+  if (!day || weekIdx < 0) return agg;
+  for (const ex of day.exercises) {
+    if (excludeExerciseId && ex.id === excludeExerciseId) continue;
+    if (!targetsMuscle(ex, muscle)) continue;
+    addFeedbackToAggregate(agg, ex.weeks[weekIdx]?.feedback);
+  }
+  return agg;
+}
+
+function dayTargetsMuscle(
+  m: Mesocycle,
+  dayIdx: number,
+  weekIdx: number,
+  muscle: string,
+): boolean {
+  const day = m.days[dayIdx];
+  if (!day) return false;
+  return day.exercises.some(
+    (ex) => targetsMuscle(ex, muscle) && weekIdx < ex.weeks.length,
+  );
+}
+
+function nextMuscleSession(
+  m: Mesocycle,
+  dayIdx: number,
+  weekIdx: number,
+  muscle: string,
+): { dayIdx: number; weekIdx: number } | null {
+  const dayCount = m.days.length;
+  const weekCount = mesocycleWeekCount(m);
+  if (
+    !dayCount ||
+    !weekCount ||
+    weekIdx < 0 ||
+    dayIdx < 0 ||
+    dayIdx >= dayCount
+  )
+    return null;
+  const start = weekIdx * dayCount + dayIdx;
+  const total = weekCount * dayCount;
+  for (let session = start + 1; session < total; session++) {
+    const w = Math.floor(session / dayCount);
+    const d = session % dayCount;
+    if (dayTargetsMuscle(m, d, w, muscle)) return { dayIdx: d, weekIdx: w };
+  }
+  return null;
+}
+
+// Composes the 4-point CalculateSets feedback for one session and muscle group:
+// acute pump/effort from this session, delayed soreness/joint from the next
+// session that targets the same muscle group. Missing values default to 2.
+export function muscleFeedbackForSession(
+  m: Mesocycle,
+  dayIdx: number,
+  weekIdx: number,
+  muscle: string,
+  excludeExerciseId?: string,
+): [number, number, number, number] | null {
+  const acute = aggregateMuscleSessionFeedback(
+    m,
+    dayIdx,
+    weekIdx,
+    muscle,
+    excludeExerciseId,
+  );
+  if (acute.pumpCount === 0 && acute.effortCount === 0) return null;
+  let recovery = emptyFeedbackAggregate();
+  const next = nextMuscleSession(m, dayIdx, weekIdx, muscle);
+  if (next) {
+    recovery = aggregateMuscleSessionFeedback(
+      m,
+      next.dayIdx,
+      next.weekIdx,
+      muscle,
+    );
+  }
+  return [
+    aggregateValue(acute.pumpSum, acute.pumpCount),
+    aggregateValue(acute.effortSum, acute.effortCount),
+    aggregateValue(recovery.sorenessSum, recovery.sorenessCount),
+    aggregateValue(recovery.jointSum, recovery.jointCount),
+  ];
+}
+
+export interface MuscleSessionFeedbackParts {
+  acutePump: number[];
+  acuteEffort: number[];
+  recoverySoreness: number[];
+  recoveryJoint: number[];
+}
+
+function collectSessionFeedback(
+  m: Mesocycle,
+  dayIdx: number,
+  weekIdx: number,
+  muscle: string,
+  excludeExerciseId?: string,
+): {
+  pump: number[];
+  effort: number[];
+  soreness: number[];
+  joint: number[];
+} {
+  const values = {
+    pump: [] as number[],
+    effort: [] as number[],
+    soreness: [] as number[],
+    joint: [] as number[],
+  };
+  const day = m.days[dayIdx];
+  if (!day) return values;
+  for (const ex of day.exercises) {
+    if (excludeExerciseId && ex.id === excludeExerciseId) continue;
+    if (!targetsMuscle(ex, muscle)) continue;
+    const fb = ex.weeks[weekIdx]?.feedback;
+    if (!fb) continue;
+    if (fb.pump > 0) values.pump.push(clamp(fb.pump, 1, 4));
+    const effort = fb.effort && fb.effort > 0 ? fb.effort : fb.volume;
+    if (effort > 0) values.effort.push(clamp(effort, 1, 4));
+    if (fb.soreness > 0) values.soreness.push(clamp(fb.soreness, 1, 4));
+    if (fb.joint > 0) values.joint.push(clamp(fb.joint, 1, 4));
+  }
+  return values;
+}
+
+export function muscleSessionFeedbackParts(
+  m: Mesocycle,
+  dayIdx: number,
+  weekIdx: number,
+  muscle: string,
+  excludeExerciseId?: string,
+): MuscleSessionFeedbackParts {
+  const acute = collectSessionFeedback(
+    m,
+    dayIdx,
+    weekIdx,
+    muscle,
+    excludeExerciseId,
+  );
+  let recovery = {
+    pump: [] as number[],
+    effort: [] as number[],
+    soreness: [] as number[],
+    joint: [] as number[],
+  };
+  const next = nextMuscleSession(m, dayIdx, weekIdx, muscle);
+  if (next) {
+    recovery = collectSessionFeedback(m, next.dayIdx, next.weekIdx, muscle);
+  }
+  return {
+    acutePump: acute.pump,
+    acuteEffort: acute.effort,
+    recoverySoreness: recovery.soreness,
+    recoveryJoint: recovery.joint,
+  };
+}
+
 export function inferIntensity(
   ex: Pick<MesoExercise, "repStart">,
   weeks: number,
@@ -400,12 +638,21 @@ export function hydrateTargets(m: Mesocycle, settingsInput: Settings): void {
               ? week.sets[0].reps
               : firstSetTarget;
         }
-        if (week.feedback && !deload) {
-          week.recommendedSets = calculateSets(
-            ex.sets,
-            mapBiofeedback(week.feedback),
-          );
+      });
+    }
+  }
+
+  // Set recommendations are muscle-group based: acute pump/effort from this
+  // session, delayed soreness/joint from the next session training the muscle.
+  for (const [di, day] of m.days.entries()) {
+    for (const ex of day.exercises) {
+      ex.weeks.forEach((week, wi) => {
+        if (isDeloadWeek(m.weeks, week.week)) {
+          week.recommendedSets = 0;
+          return;
         }
+        const fb = muscleFeedbackForSession(m, di, wi, ex.muscle);
+        week.recommendedSets = fb ? calculateSets(ex.sets, fb) : 0;
       });
     }
   }

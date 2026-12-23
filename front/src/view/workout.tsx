@@ -35,6 +35,7 @@ import {
   hydrateTargets,
   inferIntensity,
   isMaintenanceExercise,
+  muscleSessionFeedbackParts,
   targetWeight,
   uid,
 } from "@/util/progression";
@@ -503,6 +504,16 @@ export function WorkoutView({
   const feedbackWeek = feedbackExercise
     ? getWeek(feedbackExercise, weekIdx)
     : null;
+  const feedbackContext =
+    feedbackExercise && feedbackTarget
+      ? muscleSessionFeedbackParts(
+          meso,
+          feedbackTarget.dayIdx,
+          weekIdx,
+          feedbackExercise.muscle,
+          feedbackExercise.id,
+        )
+      : undefined;
   const feedbackHasEarlierHit = feedbackExercise
     ? meso.days
         .slice(0, dayIdx)
@@ -1011,6 +1022,7 @@ export function WorkoutView({
         exercise={feedbackMode !== "none" ? feedbackExercise || null : null}
         sets={feedbackExercise?.sets || 1}
         initial={feedbackWeek?.feedback}
+        context={feedbackContext}
         showRecovery={
           feedbackMode === "recovery-only" ||
           weekIdx > 0 ||
