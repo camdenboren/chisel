@@ -9,12 +9,14 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tools/hook"
+	"github.com/pocketbase/pocketbase/tools/osutils"
 )
 
 //go:embed all:web/dist
@@ -74,8 +76,23 @@ func configureDefaultOrigins() {
 	}
 }
 
+// defaultDataDir avoids PocketBase's default of placing pb_data next to the
+// executable, which is a read-only Nix store path for packaged installs.
+func defaultDataDir() string {
+	if dir := strings.TrimSpace(os.Getenv("CHISEL_DATA_DIR")); dir != "" {
+		return dir
+	}
+	if wd, err := os.Getwd(); err == nil {
+		return filepath.Join(wd, "pb_data")
+	}
+	return "pb_data"
+}
+
 func main() {
-	app := pocketbase.New()
+	app := pocketbase.NewWithConfig(pocketbase.Config{
+		DefaultDev:     osutils.IsProbablyGoRun(),
+		DefaultDataDir: defaultDataDir(),
+	})
 
 	app.OnBootstrap().BindFunc(func(e *core.BootstrapEvent) error {
 		if err := e.Next(); err != nil {
