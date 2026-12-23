@@ -1,33 +1,65 @@
 // SPDX-FileCopyrightText: Camden Boren
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import { createMesocycleFromDraft } from "../../src/util/progression.ts";
+import type { CreateMesocycleRequest, State } from "../../src/util/types.ts";
+
 const unique = () => `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
 
-function createMesoViaApi(token: string, name = "E2E Meso") {
+function auth(token: string) {
+  return { Authorization: `Bearer ${token}` };
+}
+
+function getBootstrap(token: string) {
   return cy.request({
-    method: "POST",
-    url: "/api/app/mesocycles",
-    headers: { Authorization: `Bearer ${token}` },
-    body: {
-      name,
-      goal: "bulk",
-      units: "lb",
-      weeks: 4,
-      days: [
-        {
-          name: "Monday",
-          label: "Upper",
-          muscleGroups: [
-            {
-              muscle: "Chest",
-              exerciseId: "flat-barbell-bench-press",
-              sets: 2,
-            },
-            { muscle: "Hamstrings", exerciseId: "rdl", sets: 2 },
-          ],
-        },
-      ],
-    },
+    url: "/api/app/bootstrap",
+    headers: auth(token),
+  });
+}
+
+function putState(token: string, state: State) {
+  return cy.request({
+    method: "PUT",
+    url: "/api/app/state",
+    headers: auth(token),
+    body: state,
+  });
+}
+
+function seedMeso(token: string, req: CreateMesocycleRequest) {
+  return getBootstrap(token).then((res) => {
+    const { state, library } = res.body as {
+      state: State;
+      library: Parameters<typeof createMesocycleFromDraft>[2];
+    };
+    const mesocycle = createMesocycleFromDraft(req, state, library);
+    return putState(token, {
+      ...state,
+      mesocycles: [mesocycle, ...state.mesocycles],
+    });
+  });
+}
+
+function createMesoViaApi(token: string, name = "E2E Meso") {
+  return seedMeso(token, {
+    name,
+    goal: "bulk",
+    units: "lb",
+    weeks: 4,
+    days: [
+      {
+        name: "Monday",
+        label: "Upper",
+        muscleGroups: [
+          {
+            muscle: "Chest",
+            exerciseId: "flat-barbell-bench-press",
+            sets: 2,
+          },
+          { muscle: "Hamstrings", exerciseId: "rdl", sets: 2 },
+        ],
+      },
+    ],
   });
 }
 
@@ -91,6 +123,9 @@ describe("Chisel golden paths", () => {
     cy.contains("Update future workouts?").should("be.visible");
     cy.contains("Current set only").click();
     cy.get('[data-testid="reps-input"]').first().clear().type("7");
+    cy.get('[data-testid="reps-input"]').first().blur();
+    cy.contains("Update future workouts?").should("be.visible");
+    cy.contains("Current set only").click();
     cy.get('[data-testid="log-button"]').first().click();
 
     cy.contains("Feedback", { timeout: 10000 }).should("be.visible");
@@ -144,41 +179,36 @@ describe("Chisel golden paths", () => {
     cy.registerAccount(email, "password123", "Repeat User").then((body) => {
       token = body.token;
     });
-    cy.then(() => {
-      cy.request({
-        method: "POST",
-        url: "/api/app/mesocycles",
-        headers: { Authorization: `Bearer ${token}` },
-        body: {
-          name: "Repeat Meso",
-          goal: "bulk",
-          units: "lb",
-          weeks: 4,
-          days: [
-            {
-              name: "Monday",
-              muscleGroups: [
-                {
-                  muscle: "Chest",
-                  exerciseId: "flat-barbell-bench-press",
-                  sets: 2,
-                },
-              ],
-            },
-            {
-              name: "Thursday",
-              muscleGroups: [
-                {
-                  muscle: "Chest",
-                  exerciseId: "flat-barbell-bench-press",
-                  sets: 2,
-                },
-              ],
-            },
-          ],
-        },
-      });
-    });
+    cy.then(() =>
+      seedMeso(token, {
+        name: "Repeat Meso",
+        goal: "bulk",
+        units: "lb",
+        weeks: 4,
+        days: [
+          {
+            name: "Monday",
+            muscleGroups: [
+              {
+                muscle: "Chest",
+                exerciseId: "flat-barbell-bench-press",
+                sets: 2,
+              },
+            ],
+          },
+          {
+            name: "Thursday",
+            muscleGroups: [
+              {
+                muscle: "Chest",
+                exerciseId: "flat-barbell-bench-press",
+                sets: 2,
+              },
+            ],
+          },
+        ],
+      }),
+    );
     cy.visit("/");
     cy.get('[data-testid="workout-view"]', { timeout: 15000 }).should(
       "be.visible",
@@ -201,41 +231,36 @@ describe("Chisel golden paths", () => {
     cy.registerAccount(email, "password123", "Deload User").then((body) => {
       token = body.token;
     });
-    cy.then(() => {
-      cy.request({
-        method: "POST",
-        url: "/api/app/mesocycles",
-        headers: { Authorization: `Bearer ${token}` },
-        body: {
-          name: "Deload Meso",
-          goal: "bulk",
-          units: "lb",
-          weeks: 5,
-          days: [
-            {
-              name: "Monday",
-              muscleGroups: [
-                {
-                  muscle: "Chest",
-                  exerciseId: "flat-barbell-bench-press",
-                  sets: 2,
-                },
-              ],
-            },
-            {
-              name: "Thursday",
-              muscleGroups: [
-                {
-                  muscle: "Chest",
-                  exerciseId: "flat-barbell-bench-press",
-                  sets: 2,
-                },
-              ],
-            },
-          ],
-        },
-      });
-    });
+    cy.then(() =>
+      seedMeso(token, {
+        name: "Deload Meso",
+        goal: "bulk",
+        units: "lb",
+        weeks: 5,
+        days: [
+          {
+            name: "Monday",
+            muscleGroups: [
+              {
+                muscle: "Chest",
+                exerciseId: "flat-barbell-bench-press",
+                sets: 2,
+              },
+            ],
+          },
+          {
+            name: "Thursday",
+            muscleGroups: [
+              {
+                muscle: "Chest",
+                exerciseId: "flat-barbell-bench-press",
+                sets: 2,
+              },
+            ],
+          },
+        ],
+      }),
+    );
     cy.visit("/");
     cy.get('[data-testid="workout-view"]', { timeout: 15000 }).should(
       "be.visible",
@@ -276,70 +301,76 @@ describe("Chisel golden paths", () => {
     );
 
     cy.then(() => {
-      cy.request({
-        method: "POST",
-        url: "/api/app/exercises",
-        headers: { Authorization: `Bearer ${tokenA}` },
-        body: {
-          name: "A Only Machine Press",
-          muscle: "Chest",
-          equipment: "Machine",
-          repStart: 10,
-          repEnd: 15,
-          base10rm: 80,
-          weightIncrement: 5,
-          isCompound: false,
-        },
-      }).then((created) => {
-        expect(created.status).to.eq(201);
-        const exerciseId = created.body.exercise.id;
-
-        // B cannot see A's custom exercise.
-        cy.request({
-          url: "/api/app/bootstrap",
-          headers: { Authorization: `Bearer ${tokenB}` },
-        }).then((resB) => {
-          expect(resB.body.state.customExercises).to.have.length(0);
-        });
-
-        // B cannot update or delete A's custom exercise.
-        cy.request({
-          method: "PUT",
-          url: `/api/app/exercises/${exerciseId}`,
-          headers: { Authorization: `Bearer ${tokenB}` },
-          body: { name: "Hijacked", muscle: "Chest" },
-          failOnStatusCode: false,
-        }).then((res) => expect(res.status).to.eq(404));
-
-        cy.request({
-          method: "DELETE",
-          url: `/api/app/exercises/${exerciseId}`,
-          headers: { Authorization: `Bearer ${tokenB}` },
-          failOnStatusCode: false,
-        }).then((res) => expect(res.status).to.eq(404));
-
-        createMesoViaApi(tokenA, "A Private Meso").then((mesoRes) => {
-          const mesoId = mesoRes.body.mesocycle.id;
-          cy.request({
-            url: "/api/app/bootstrap",
-            headers: { Authorization: `Bearer ${tokenB}` },
-          }).then((resB2) => {
-            expect(resB2.body.state.mesocycles).to.have.length(0);
-          });
+      getBootstrap(tokenA).then((resA) => {
+        const state = resA.body.state as State;
+        putState(tokenA, {
+          ...state,
+          customExercises: [
+            ...state.customExercises,
+            {
+              id: "cex_a_only",
+              name: "A Only Machine Press",
+              muscle: "Chest",
+              equipment: "Machine",
+              repStart: 10,
+              repEnd: 15,
+              base10rm: 80,
+              weightIncrement: 5,
+              isCompound: false,
+              custom: true,
+            },
+          ],
+        }).then((saved) => {
+          const updated = saved.body.state as State;
+          // Stale revision is rejected instead of clobbering the newer state.
           cy.request({
             method: "PUT",
-            url: `/api/app/mesocycles/${mesoId}`,
-            headers: { Authorization: `Bearer ${tokenB}` },
-            body: mesoRes.body.mesocycle,
+            url: "/api/app/state",
+            headers: auth(tokenA),
+            body: { ...state, customExercises: [] },
             failOnStatusCode: false,
-          }).then((res) => expect(res.status).to.eq(404));
-          cy.request({
-            method: "DELETE",
-            url: `/api/app/mesocycles/${mesoId}`,
-            headers: { Authorization: `Bearer ${tokenB}` },
-            failOnStatusCode: false,
-          }).then((res) => expect(res.status).to.eq(404));
+          }).then((conflict) => {
+            expect(conflict.status).to.eq(409);
+            expect(updated.revision).to.be.greaterThan(state.revision);
+          });
         });
+      });
+      createMesoViaApi(tokenA, "A Private Meso");
+    });
+
+    cy.then(() => {
+      // B cannot see A's custom exercise or mesocycle.
+      getBootstrap(tokenB).then((resB) => {
+        expect(resB.body.state.customExercises).to.have.length(0);
+        expect(resB.body.state.mesocycles).to.have.length(0);
+      });
+      // B saving their own state must not touch A's state.
+      getBootstrap(tokenB).then((resB) => {
+        putState(tokenB, {
+          ...resB.body.state,
+          customExercises: [
+            {
+              id: "cex_b_only",
+              name: "Hijacked",
+              muscle: "Chest",
+              equipment: "Machine",
+              repStart: 10,
+              repEnd: 15,
+              base10rm: 60,
+              weightIncrement: 5,
+              isCompound: false,
+              custom: true,
+            },
+          ],
+        });
+      });
+      getBootstrap(tokenA).then((resA) => {
+        expect(
+          resA.body.state.customExercises.map(
+            (ex: { name: string }) => ex.name,
+          ),
+        ).to.deep.eq(["A Only Machine Press"]);
+        expect(resA.body.state.mesocycles).to.have.length(1);
       });
     });
 
@@ -397,6 +428,9 @@ describe("Chisel golden paths", () => {
     cy.contains("Update future workouts?").should("be.visible");
     cy.contains("Current set only").click();
     cy.get('[data-testid="reps-input"]').first().clear().type("8");
+    cy.get('[data-testid="reps-input"]').first().blur();
+    cy.contains("Update future workouts?").should("be.visible");
+    cy.contains("Current set only").click();
     cy.get('[data-testid="log-button"]').first().click();
     cy.get('[data-testid="recommended-sets"]', { timeout: 10000 }).should(
       "contain",
@@ -435,31 +469,26 @@ describe("Chisel golden paths", () => {
     cy.registerAccount(email, "password123").then((body) => {
       token = body.token;
     });
-    cy.then(() => {
-      cy.request({
-        method: "POST",
-        url: "/api/app/mesocycles",
-        headers: { Authorization: `Bearer ${token}` },
-        body: {
-          name: "Set Autoreg",
-          goal: "bulk",
-          units: "lb",
-          weeks: 5,
-          days: [
-            {
-              name: "Monday",
-              muscleGroups: [
-                {
-                  muscle: "Chest",
-                  exerciseId: "flat-barbell-bench-press",
-                  sets: 2,
-                },
-              ],
-            },
-          ],
-        },
-      });
-    });
+    cy.then(() =>
+      seedMeso(token, {
+        name: "Set Autoreg",
+        goal: "bulk",
+        units: "lb",
+        weeks: 5,
+        days: [
+          {
+            name: "Monday",
+            muscleGroups: [
+              {
+                muscle: "Chest",
+                exerciseId: "flat-barbell-bench-press",
+                sets: 2,
+              },
+            ],
+          },
+        ],
+      }),
+    );
     cy.visit("/");
     cy.get('[data-testid="workout-view"]', { timeout: 15000 }).should(
       "be.visible",
@@ -479,53 +508,48 @@ describe("Chisel golden paths", () => {
     cy.registerAccount(email, "password123").then((body) => {
       token = body.token;
     });
-    cy.then(() => {
-      cy.request({
-        method: "POST",
-        url: "/api/app/mesocycles",
-        headers: { Authorization: `Bearer ${token}` },
-        body: {
-          name: "Isolation Meso",
-          goal: "bulk",
-          units: "lb",
-          weeks: 4,
-          days: [
-            {
-              name: "Monday",
-              muscleGroups: [
-                {
-                  muscle: "Biceps",
-                  exerciseId: "barbell-curl",
-                  sets: 2,
-                  repStart: 12,
-                  repEnd: 15,
-                  base10rm: 32.5,
-                  weightIncrement: 5,
-                },
-                {
-                  muscle: "Biceps",
-                  exerciseId: "barbell-curl",
-                  sets: 2,
-                  repStart: 10,
-                  repEnd: 15,
-                  base10rm: 20,
-                  weightIncrement: 5,
-                },
-                {
-                  muscle: "Biceps",
-                  exerciseId: "barbell-curl",
-                  sets: 2,
-                  repStart: 12,
-                  repEnd: 20,
-                  base10rm: 50,
-                  weightIncrement: 2.5,
-                },
-              ],
-            },
-          ],
-        },
-      });
-    });
+    cy.then(() =>
+      seedMeso(token, {
+        name: "Isolation Meso",
+        goal: "bulk",
+        units: "lb",
+        weeks: 4,
+        days: [
+          {
+            name: "Monday",
+            muscleGroups: [
+              {
+                muscle: "Biceps",
+                exerciseId: "barbell-curl",
+                sets: 2,
+                repStart: 12,
+                repEnd: 15,
+                base10rm: 32.5,
+                weightIncrement: 5,
+              },
+              {
+                muscle: "Biceps",
+                exerciseId: "barbell-curl",
+                sets: 2,
+                repStart: 10,
+                repEnd: 15,
+                base10rm: 20,
+                weightIncrement: 5,
+              },
+              {
+                muscle: "Biceps",
+                exerciseId: "barbell-curl",
+                sets: 2,
+                repStart: 12,
+                repEnd: 20,
+                base10rm: 50,
+                weightIncrement: 2.5,
+              },
+            ],
+          },
+        ],
+      }),
+    );
     cy.visit("/");
     cy.get('[data-testid="workout-view"]', { timeout: 15000 }).should(
       "be.visible",

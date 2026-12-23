@@ -160,6 +160,8 @@ export interface Settings {
 }
 
 export interface State {
+  schemaVersion: number;
+  revision: number;
   customExercises: Exercise[];
   templates: Template[];
   mesocycles: Mesocycle[];

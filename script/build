@@ -16,8 +16,8 @@ cd "$root"
 echo "==> Go unit tests"
 (cd back && go test ./... && go vet ./...)
 
-echo "==> Frontend lint"
-(cd front && npm run --silent lint)
+echo "==> Frontend lint & unit tests"
+(cd front && npm run --silent lint && npm run --silent test:unit)
 
 echo "==> Frontend build"
 (cd front && npm run build)

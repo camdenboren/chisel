@@ -30,7 +30,7 @@ React + TypeScript + Vite + Tailwind/shadcn single-page PWA. The production buil
 - **Local-first mutations**: `commitState` normalizes the next state, updates React state and `stateRef`, schedules a debounced `chisel-cache` write (250 ms, flushed on `pagehide`/`beforeunload`), and marks dirty.
 - **Sync**: debounced saves call `PUT /api/app/state` after 600 ms; immediate mutations sync right away. Concurrent requests set a dirty flag and reschedule when the in-flight save finishes. `online`/`offline` events update status and trigger a flush when reconnected; 401 responses log out and clear caches.
 
-`util/progression.ts` is a frontend mirror of the Go progression engine so offline actions match server behavior. It implements settings/state normalization, intensity inference, configurable intra-mesocycle weight ramps, per-set rep drops and per-set cross-week autoregulation, weight/rep/RIR targets, target hydration (including per-set deload halving and `ignoreForProgression` local overrides), biofeedback set calculation, draft-to-mesocycle creation, and next-mesocycle generation using inter-mesocycle jumps and intensity-tier progression (Heavy load-only, Moderate double progression, Light Epley-based rep resets). `util/templates.ts` expands built-in/saved templates into draft days and fills per-exercise defaults from the catalog.
+`util/progression.ts` is a frontend mirror of the Go progression engine so offline actions match server behavior; shared golden vectors in `back/testdata/progression-vectors.json` are asserted by both Go tests and `front/test/progression.test.ts`, and `back/testdata/state-shape.json` locks the `State` wire shape against both Go structs and `types.ts`. It implements settings/state normalization, intensity inference, configurable intra-mesocycle weight ramps, per-set rep drops and per-set cross-week autoregulation, weight/rep/RIR targets, target hydration (including per-set deload halving and `ignoreForProgression` local overrides), biofeedback set calculation, draft-to-mesocycle creation, and next-mesocycle generation using inter-mesocycle jumps and intensity-tier progression (Heavy load-only, Moderate double progression, Light Epley-based rep resets). `util/templates.ts` expands built-in/saved templates into draft days and fills per-exercise defaults from the catalog.
 
 ## Workout and planner behavior
 
@@ -49,6 +49,7 @@ npm install
 npm run dev        # Vite dev server (proxies /api to 127.0.0.1:8090)
 npm run build      # strict tsc + Vite production build (includes sw.js)
 npm run lint       # oxlint
+npm run test:unit  # tsc test config + Node golden/contract tests
 npm run format     # oxfmt
 npx tsc -p cypress/tsconfig.json --noEmit
 ```

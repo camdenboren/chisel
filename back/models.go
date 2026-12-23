@@ -45,16 +45,18 @@ type TemplateDay struct {
 }
 
 type TemplateMuscleGroup struct {
-	ID              string  `json:"id"`
-	Muscle          string  `json:"muscle"`
-	Secondary       bool    `json:"secondary,omitempty"`
-	ExerciseID      string  `json:"exerciseId,omitempty"`
-	ExerciseName    string  `json:"exerciseName,omitempty"`
-	Sets            int     `json:"sets"`
-	RepStart        int     `json:"repStart,omitempty"`
-	RepEnd          int     `json:"repEnd,omitempty"`
-	Base10RM        float64 `json:"base10rm,omitempty"`
-	WeightIncrement float64 `json:"weightIncrement,omitempty"`
+	ID                 string  `json:"id"`
+	Muscle             string  `json:"muscle"`
+	Secondary          bool    `json:"secondary,omitempty"`
+	ExerciseID         string  `json:"exerciseId,omitempty"`
+	ExerciseName       string  `json:"exerciseName,omitempty"`
+	Sets               int     `json:"sets"`
+	RepStart           int     `json:"repStart,omitempty"`
+	RepEnd             int     `json:"repEnd,omitempty"`
+	Base10RM           float64 `json:"base10rm,omitempty"`
+	WeightIncrement    float64 `json:"weightIncrement,omitempty"`
+	IntensityTechnique string  `json:"intensityTechnique,omitempty"`
+	Maintenance        bool    `json:"maintenance,omitempty"`
 }
 
 type Mesocycle struct {
@@ -160,7 +162,11 @@ type Settings struct {
 	IsolationRIR         RIRRange           `json:"isolationRir"`
 }
 
+const currentSchemaVersion = 1
+
 type State struct {
+	SchemaVersion   int         `json:"schemaVersion"`
+	Revision        int         `json:"revision"`
 	CustomExercises []Exercise  `json:"customExercises"`
 	Templates       []Template  `json:"templates"`
 	Mesocycles      []Mesocycle `json:"mesocycles"`
@@ -193,6 +199,8 @@ func DefaultSettings() Settings {
 
 func DefaultState() State {
 	return State{
+		SchemaVersion:   currentSchemaVersion,
+		Revision:        0,
 		CustomExercises: []Exercise{},
 		Templates:       []Template{},
 		Mesocycles:      []Mesocycle{},

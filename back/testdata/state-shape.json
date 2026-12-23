@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 1,
+  "revision": 3,
+  "customExercises": [
+    {
+      "id": "cex_1",
+      "name": "Cable Pullover",
+      "muscle": "Back",
+      "secondaryMuscles": ["Chest"],
+      "equipment": "Cable",
+      "videoUrl": "https://example.com/video",
+      "notes": "Keep elbows fixed",
+      "repStart": 10,
+      "repEnd": 15,
+      "base10rm": 80,
+      "weightIncrement": 5,
+      "isCompound": false,
+      "custom": true
+    }
+  ],
+  "templates": [
+    {
+      "id": "tpl_1",
+      "name": "Saved Template",
+      "category": "Custom",
+      "sex": "All",
+      "daysPerWeek": 1,
+      "weeks": 5,
+      "description": "A saved template",
+      "builtIn": false,
+      "workouts": [
+        {
+          "id": "day_1",
+          "name": "Monday",
+          "label": "Upper",
+          "muscleGroups": [
+            {
+              "id": "mg_1",
+              "muscle": "Chest",
+              "secondary": false,
+              "exerciseId": "flat-barbell-bench-press",
+              "exerciseName": "Flat Barbell Bench Press",
+              "sets": 2,
+              "repStart": 6,
+              "repEnd": 9,
+              "base10rm": 185,
+              "weightIncrement": 5,
+              "intensityTechnique": "Dropset",
+              "maintenance": false
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "mesocycles": [
+    {
+      "id": "meso_1",
+      "name": "Block 1",
+      "goal": "bulk",
+      "units": "lb",
+      "weeks": 5,
+      "daysPerWeek": 1,
+      "currentWeek": 1,
+      "currentDay": 0,
+      "createdAt": "2026-01-01T00:00:00Z",
+      "startedAt": "2026-01-01T00:00:00Z",
+      "status": "active",
+      "sourceTemplate": "Upper / Lower 4-Day",
+      "intraJumpPercent": 7.5,
+      "interJumpPercent": 5,
+      "deloadWeightCut": "none",
+      "notes": "Block notes",
+      "days": [
+        {
+          "id": "day_1",
+          "name": "Monday",
+          "label": "Upper",
+          "muscleGroups": [
+            {
+              "id": "mg_1",
+              "muscle": "Chest",
+              "secondary": false,
+              "exerciseId": "flat-barbell-bench-press",
+              "exerciseName": "Flat Barbell Bench Press",
+              "sets": 2,
+              "repStart": 6,
+              "repEnd": 9,
+              "base10rm": 185,
+              "weightIncrement": 5,
+              "intensityTechnique": "Rest-pause",
+              "maintenance": false
+            }
+          ],
+          "exercises": [
+            {
+              "id": "mex_1",
+              "exerciseId": "flat-barbell-bench-press",
+              "name": "Flat Barbell Bench Press",
+              "muscle": "Chest",
+              "secondaryMuscles": ["Triceps", "Shoulders"],
+              "equipment": "Barbell",
+              "videoUrl": "https://example.com/bench",
+              "repStart": 6,
+              "repEnd": 9,
+              "base10rm": 185,
+              "weightIncrement": 5,
+              "isCompound": true,
+              "rirStart": 3,
+              "rirEnd": 0,
+              "intensityTechnique": "Dropset",
+              "maintenance": false,
+              "sets": 2,
+              "notes": "Exercise notes",
+              "intensityLabel": "Heavy",
+              "intensityMultiplier": 0.95,
+              "weeks": [
+                {
+                  "week": 1,
+                  "sets": [
+                    {
+                      "weight": 175,
+                      "reps": 6,
+                      "done": true,
+                      "rir": 3,
+                      "targetWeight": 175,
+                      "targetReps": 6,
+                      "targetRir": 3,
+                      "isDropSet": false,
+                      "isMyoRep": false,
+                      "ignoreForProgression": false
+                    }
+                  ],
+                  "feedback": {
+                    "joint": 1,
+                    "soreness": 2,
+                    "pump": 3,
+                    "volume": 2,
+                    "effort": 2
+                  },
+                  "recommendedSets": 3,
+                  "notes": "Week notes"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "settings": {
+    "units": "lb",
+    "goal": "bulk",
+    "intraJumpPercents": { "bulk": 7.5, "cut": 5, "maintenance": 0 },
+    "interJumpPercents": { "bulk": 5, "cut": 2.5, "maintenance": 0 },
+    "maintenanceMuscles": ["Biceps"],
+    "theme": "dark",
+    "displayName": "Test User",
+    "mesocycleWeeks": 5,
+    "deloadWeightCut": "none",
+    "addRepMaxJumpPercent": 2.5,
+    "compoundRir": { "start": 3, "end": 0, "configured": true },
+    "isolationRir": { "start": 3, "end": 0, "configured": true }
+  }
+}

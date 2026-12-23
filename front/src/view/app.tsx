@@ -13,6 +13,7 @@ import {
   Menu,
 } from "lucide-react";
 import type {
+  CreateMesocycleRequest,
   Exercise,
   Mesocycle,
   Settings,
@@ -99,6 +100,7 @@ type CatalogShape = {
 
 const CACHE_KEY = "chisel-cache";
 const CATALOG_KEY = "chisel-catalog";
+const CONFLICT_KEY = "chisel-conflict";
 
 function applyTheme(theme: string) {
   if (theme === "light") document.documentElement.classList.remove("dark");
@@ -249,12 +251,57 @@ export default function App() {
         dirtyRef.current = false;
         setSyncStatus("synced");
       } else {
+        // Snapshot was persisted; keep newer local edits but adopt the new
+        // server revision so the next sync does not look stale.
+        const latest = stateRef.current;
+        if (latest) {
+          const rebased = normalizeState({
+            ...latest,
+            schemaVersion: serverState.schemaVersion,
+            revision: serverState.revision,
+          });
+          stateRef.current = rebased;
+          setState(rebased);
+          persistCache(rebased);
+        }
         dirtyRef.current = true;
         setSyncStatus("pending");
       }
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         logout();
+        return;
+      }
+      if (e instanceof ApiError && e.status === 409) {
+        try {
+          localStorage.setItem(
+            CONFLICT_KEY,
+            JSON.stringify({
+              at: new Date().toISOString(),
+              state: stateRef.current || snapshot,
+            }),
+          );
+        } catch {
+          // Best-effort local backup.
+        }
+        const conflict = e.data as { state?: State } | null;
+        if (conflict?.state) {
+          const serverState = normalizeState(conflict.state);
+          stateRef.current = serverState;
+          setState(serverState);
+          persistCache(serverState, true);
+        }
+        dirtyRef.current = false;
+        setSyncStatus("synced");
+        showToast(
+          "Sync conflict — loaded latest server state (local copy backed up)",
+        );
+        return;
+      }
+      if (e instanceof ApiError && e.status === 400) {
+        dirtyRef.current = true;
+        setSyncStatus("pending");
+        showToast(`Sync failed: ${e.message}`);
         return;
       }
       dirtyRef.current = true;
@@ -402,6 +449,7 @@ export default function App() {
     try {
       localStorage.removeItem(CACHE_KEY);
       localStorage.removeItem(CATALOG_KEY);
+      localStorage.removeItem(CONFLICT_KEY);
     } catch {
       // ignore
     }
@@ -429,9 +477,7 @@ export default function App() {
     );
   }
 
-  function createMesocycle(
-    req: Parameters<typeof api.createMesocycle>[0],
-  ): Promise<void> {
+  function createMesocycle(req: CreateMesocycleRequest): Promise<void> {
     const current = stateRef.current;
     if (!current) return Promise.resolve();
     const meso = createMesocycleFromDraft(req, current, libraryRef.current);

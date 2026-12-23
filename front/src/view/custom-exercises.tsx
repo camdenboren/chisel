@@ -84,8 +84,9 @@ export function CustomExercisesView({
     const payload: Partial<Exercise> = {
       ...form,
       name: (form.name || "").trim(),
-      muscle: form.muscle || "Chest",
-      equipment: form.equipment || "Other",
+      muscle: (form.muscle || "Chest").trim(),
+      equipment: (form.equipment || "Other").trim(),
+      videoUrl: (form.videoUrl || "").trim() || undefined,
       secondaryMuscles: secondary
         .split(",")
         .map((s) => s.trim())
@@ -97,6 +98,18 @@ export function CustomExercisesView({
     };
     try {
       if (!payload.name) throw new Error("Name is required");
+      if (!payload.muscle) throw new Error("Muscle group is required");
+      if (payload.videoUrl) {
+        let parsed: URL;
+        try {
+          parsed = new URL(payload.videoUrl);
+        } catch {
+          throw new Error("Video URL must be a valid http(s) URL");
+        }
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+          throw new Error("Video URL must use http or https");
+        }
+      }
       if (editing) await onUpdate(editing.id, payload);
       else await onCreate(payload);
       setDialogOpen(false);
