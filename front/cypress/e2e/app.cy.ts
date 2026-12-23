@@ -467,8 +467,10 @@ describe("Chisel golden paths", () => {
     cy.get('button[aria-label="Next workout"]').click();
     cy.get('button[aria-label="Next workout"]').click();
     cy.get('[data-testid="reps-input"]').eq(1).clear().type("6");
+    cy.get('[data-testid="reps-input"]').eq(1).blur();
+    cy.contains("Update future progressions").click();
     cy.get('button[aria-label="Next workout"]').click();
-    cy.get('[data-testid="reps-input"]').eq(1).should("have.value", "7");
+    cy.get('[data-testid="reps-input"]').eq(1).should("have.value", "6");
   });
 
   it("uses intensity-tier double progression and light rep resets", () => {

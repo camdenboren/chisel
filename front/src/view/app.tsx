@@ -11,8 +11,6 @@ import {
   UserCog,
   LogOut,
   Menu,
-  Moon,
-  Sun,
 } from "lucide-react";
 import type {
   Exercise,
@@ -668,23 +666,6 @@ export default function App() {
           </button>
         );
       })}
-      <button
-        type="button"
-        className="flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-muted-foreground hover:bg-accent/60 hover:text-foreground"
-        onClick={() =>
-          void saveSettings({
-            ...state.settings,
-            theme: state.settings.theme === "light" ? "dark" : "light",
-          })
-        }
-      >
-        {state.settings.theme === "light" ? (
-          <Moon className="size-4" />
-        ) : (
-          <Sun className="size-4" />
-        )}
-        {state.settings.theme === "light" ? "Dark Theme" : "Light Theme"}
-      </button>
       <button
         type="button"
         className="flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-muted-foreground hover:bg-accent/60 hover:text-foreground"

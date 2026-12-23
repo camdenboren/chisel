@@ -115,18 +115,6 @@ export function SettingsView({
               </Select>
             </div>
           </div>
-          <div className="space-y-1.5">
-            <Label>Default mesocycle length (weeks)</Label>
-            <NumberInput
-              min={1}
-              max={12}
-              value={draft.mesocycleWeeks ?? 5}
-              onChange={(value) =>
-                setDraft({ ...draft, mesocycleWeeks: value })
-              }
-              data-testid="settings-mesocycle-weeks"
-            />
-          </div>
           <div className="flex items-center justify-between rounded-lg border p-3">
             <div>
               <div className="text-sm font-medium">Dark theme</div>
@@ -146,156 +134,225 @@ export function SettingsView({
 
       <Card>
         <CardHeader>
-          <CardTitle>Intra-mesocycle jumps</CardTitle>
+          <CardTitle>Progression</CardTitle>
           <CardDescription>
-            Weekly starting-load ramp within a mesocycle for each goal.
+            Mesocycle length, deload, RIR ranges, jumps, and rep cutoffs.
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-3">
-          {[
-            ["bulk", "Bulk"],
-            ["cut", "Cut"],
-            ["maintenance", "Maintenance"],
-          ].map(([key, label]) => (
-            <div key={key} className="space-y-1.5">
-              <Label>{label} (%)</Label>
+        <CardContent className="space-y-3">
+          <Card className="gap-3 py-4 shadow-none">
+            <CardHeader className="px-4">
+              <CardTitle className="text-base">
+                Default mesocycle length
+              </CardTitle>
+              <CardDescription>
+                Number of weeks for new mesocycles, including the deload week.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="max-w-xs space-y-1.5 px-4">
+              <Label>Weeks</Label>
               <NumberInput
-                step="0.5"
-                value={draft.intraJumpPercents?.[key] ?? 0}
+                min={1}
+                max={12}
+                value={draft.mesocycleWeeks ?? 5}
                 onChange={(value) =>
+                  setDraft({ ...draft, mesocycleWeeks: value })
+                }
+                data-testid="settings-mesocycle-weeks"
+              />
+            </CardContent>
+          </Card>
+
+          <Card className="gap-3 py-4 shadow-none">
+            <CardHeader className="px-4">
+              <CardTitle className="text-base">Deload</CardTitle>
+              <CardDescription>
+                The final week of each mesocycle is a deload: it uses week 1
+                sets and half of week 1 reps. Optionally cut target weight in
+                half too.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="max-w-xs space-y-1.5 px-4">
+              <Label>Deload weight cut</Label>
+              <Select
+                value={draft.deloadWeightCut || "none"}
+                onValueChange={(v) =>
+                  setDraft({ ...draft, deloadWeightCut: v })
+                }
+              >
+                <SelectTrigger data-testid="settings-deload-weight-cut">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None</SelectItem>
+                  <SelectItem value="full">Entire deload week</SelectItem>
+                  <SelectItem value="second-half">
+                    Second half of deload week
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </CardContent>
+          </Card>
+
+          <Card className="gap-3 py-4 shadow-none">
+            <CardHeader className="px-4">
+              <CardTitle className="text-base">RIR ranges</CardTitle>
+              <CardDescription>
+                Target RIR progresses from start to end across a mesocycle. Use
+                0 RIR for a completed last rep without failure, and -1 for an
+                actual failed rep. Compounds and isolations can differ (e.g. 4-1
+                RIR for compounds and 3 RIR-failure for isolations).
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-4 px-4 sm:grid-cols-2">
+              {[
+                ["compoundRir", "Compounds (e.g. squat, bench, RDL)"],
+                ["isolationRir", "Isolations (e.g. curls, skullcrushers)"],
+              ].map(([key, label]) => {
+                const range =
+                  key === "compoundRir"
+                    ? draft.compoundRir
+                    : draft.isolationRir;
+                const update = (
+                  patch: Partial<{ start: number; end: number }>,
+                ) =>
                   setDraft({
                     ...draft,
-                    intraJumpPercents: {
-                      ...draft.intraJumpPercents,
-                      [key]: value,
-                    },
-                  })
-                }
-                data-testid={`settings-intra-${key}`}
-              />
-            </div>
-          ))}
-        </CardContent>
-      </Card>
+                    [key]: { ...range, ...patch },
+                  });
+                return (
+                  <div key={key} className="space-y-2 rounded-lg border p-3">
+                    <div className="text-sm font-medium">{label}</div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-1">
+                        <Label className="text-xs">
+                          Start RIR (-1 = failure)
+                        </Label>
+                        <NumberInput
+                          min={-1}
+                          max={4}
+                          value={range.start}
+                          onChange={(value) => update({ start: value })}
+                          data-testid={`settings-${key}-start`}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">
+                          End RIR (-1 = failure, 0 = completed rep)
+                        </Label>
+                        <NumberInput
+                          min={-1}
+                          max={4}
+                          value={range.end}
+                          onChange={(value) => update({ end: value })}
+                          data-testid={`settings-${key}-end`}
+                        />
+                      </div>
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {range.start} RIR →{" "}
+                      {range.end < 0 ? "Failure" : `${range.end} RIR`}
+                    </div>
+                  </div>
+                );
+              })}
+            </CardContent>
+          </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Inter-mesocycle jumps</CardTitle>
-          <CardDescription>
-            Starting-load jump when generating the next mesocycle for each goal.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-3">
-          {[
-            ["bulk", "Bulk"],
-            ["cut", "Cut"],
-            ["maintenance", "Maintenance"],
-          ].map(([key, label]) => (
-            <div key={key} className="space-y-1.5">
-              <Label>{label} (%)</Label>
+          <Card className="gap-3 py-4 shadow-none">
+            <CardHeader className="px-4">
+              <CardTitle className="text-base">Intra-mesocycle jumps</CardTitle>
+              <CardDescription>
+                Weekly starting-load ramp within a mesocycle for each goal.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3 px-4 sm:grid-cols-3">
+              {[
+                ["bulk", "Bulk"],
+                ["cut", "Cut"],
+                ["maintenance", "Maintenance"],
+              ].map(([key, label]) => (
+                <div key={key} className="space-y-1.5">
+                  <Label>{label} (%)</Label>
+                  <NumberInput
+                    step="0.5"
+                    value={draft.intraJumpPercents?.[key] ?? 0}
+                    onChange={(value) =>
+                      setDraft({
+                        ...draft,
+                        intraJumpPercents: {
+                          ...draft.intraJumpPercents,
+                          [key]: value,
+                        },
+                      })
+                    }
+                    data-testid={`settings-intra-${key}`}
+                  />
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
+          <Card className="gap-3 py-4 shadow-none">
+            <CardHeader className="px-4">
+              <CardTitle className="text-base">Inter-mesocycle jumps</CardTitle>
+              <CardDescription>
+                Starting-load jump when generating the next mesocycle for each
+                goal.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3 px-4 sm:grid-cols-3">
+              {[
+                ["bulk", "Bulk"],
+                ["cut", "Cut"],
+                ["maintenance", "Maintenance"],
+              ].map(([key, label]) => (
+                <div key={key} className="space-y-1.5">
+                  <Label>{label} (%)</Label>
+                  <NumberInput
+                    step="0.5"
+                    value={draft.interJumpPercents?.[key] ?? 0}
+                    onChange={(value) =>
+                      setDraft({
+                        ...draft,
+                        interJumpPercents: {
+                          ...draft.interJumpPercents,
+                          [key]: value,
+                        },
+                      })
+                    }
+                    data-testid={`settings-inter-${key}`}
+                  />
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
+          <Card className="gap-3 py-4 shadow-none">
+            <CardHeader className="px-4">
+              <CardTitle className="text-base">
+                Rep progression cutoff
+              </CardTitle>
+              <CardDescription>
+                Only add a planned rep when the week-over-week target weight
+                increase is at most this percentage. Larger jumps add weight
+                only.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="max-w-xs space-y-1.5 px-4">
+              <Label>Max weight jump to add a rep (%)</Label>
               <NumberInput
-                step="0.5"
-                value={draft.interJumpPercents?.[key] ?? 0}
+                min={0.5}
+                max={100}
+                step={0.5}
+                value={draft.addRepMaxJumpPercent ?? 2.5}
                 onChange={(value) =>
-                  setDraft({
-                    ...draft,
-                    interJumpPercents: {
-                      ...draft.interJumpPercents,
-                      [key]: value,
-                    },
-                  })
+                  setDraft({ ...draft, addRepMaxJumpPercent: value })
                 }
-                data-testid={`settings-inter-${key}`}
+                data-testid="settings-add-rep-max-jump"
               />
-            </div>
-          ))}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>RIR ranges</CardTitle>
-          <CardDescription>
-            Target RIR progresses from start to end across a mesocycle. Use 0
-            RIR for a completed last rep without failure, and -1 for an actual
-            failed rep. Compounds and isolations can differ (e.g. 4-1 RIR for
-            compounds and 3 RIR-failure for isolations).
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
-          {[
-            ["compoundRir", "Compounds (e.g. squat, bench, RDL)"],
-            ["isolationRir", "Isolations (e.g. curls, skullcrushers)"],
-          ].map(([key, label]) => {
-            const range =
-              key === "compoundRir" ? draft.compoundRir : draft.isolationRir;
-            const update = (patch: Partial<{ start: number; end: number }>) =>
-              setDraft({
-                ...draft,
-                [key]: { ...range, ...patch },
-              });
-            return (
-              <div key={key} className="space-y-2 rounded-lg border p-3">
-                <div className="text-sm font-medium">{label}</div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="space-y-1">
-                    <Label className="text-xs">Start RIR (-1 = failure)</Label>
-                    <NumberInput
-                      min={-1}
-                      max={4}
-                      value={range.start}
-                      onChange={(value) => update({ start: value })}
-                      data-testid={`settings-${key}-start`}
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">
-                      End RIR (-1 = failure, 0 = completed rep)
-                    </Label>
-                    <NumberInput
-                      min={-1}
-                      max={4}
-                      value={range.end}
-                      onChange={(value) => update({ end: value })}
-                      data-testid={`settings-${key}-end`}
-                    />
-                  </div>
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  {range.start} RIR →{" "}
-                  {range.end < 0 ? "Failure" : `${range.end} RIR`}
-                </div>
-              </div>
-            );
-          })}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Deload</CardTitle>
-          <CardDescription>
-            The final week of each mesocycle is a deload: it uses week 1 sets
-            and half of week 1 reps. Optionally cut target weight in half too.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-1.5">
-          <Label>Deload weight cut</Label>
-          <Select
-            value={draft.deloadWeightCut || "none"}
-            onValueChange={(v) => setDraft({ ...draft, deloadWeightCut: v })}
-          >
-            <SelectTrigger data-testid="settings-deload-weight-cut">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">None</SelectItem>
-              <SelectItem value="full">Entire deload week</SelectItem>
-              <SelectItem value="second-half">
-                Second half of deload week
-              </SelectItem>
-            </SelectContent>
-          </Select>
+            </CardContent>
+          </Card>
         </CardContent>
       </Card>
 

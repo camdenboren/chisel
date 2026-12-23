@@ -25,6 +25,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: "dark",
   mesocycleWeeks: 5,
   deloadWeightCut: "none",
+  addRepMaxJumpPercent: 2.5,
   compoundRir: { start: 3, end: 0, configured: true },
   isolationRir: { start: 3, end: 0, configured: true },
 };
@@ -56,6 +57,9 @@ export function normalizeSettings(settings?: Partial<Settings>): Settings {
     maintenanceMuscles: settings?.maintenanceMuscles || [],
     mesocycleWeeks: settings?.mesocycleWeeks || 5,
     deloadWeightCut: normalizeDeloadWeightCut(settings?.deloadWeightCut),
+    addRepMaxJumpPercent: normalizeAddRepMaxJumpPercent(
+      settings?.addRepMaxJumpPercent,
+    ),
     compoundRir: normalizeRirRange(settings?.compoundRir),
     isolationRir: normalizeRirRange(settings?.isolationRir),
   };
@@ -90,6 +94,14 @@ function clamp(v: number, lo: number, hi: number): number {
 
 export function normalizeDeloadWeightCut(value?: string): string {
   return value === "full" || value === "second-half" ? value : "none";
+}
+
+function normalizeAddRepMaxJumpPercent(value?: number): number {
+  const percent =
+    typeof value === "number" && Number.isFinite(value)
+      ? value
+      : DEFAULT_SETTINGS.addRepMaxJumpPercent;
+  return clamp(percent, 0.5, 100);
 }
 
 function isDeloadWeek(weeks: number, week: number): boolean {
@@ -488,11 +500,32 @@ export function targetWeight(
   return roundToIncrement(ex.base10rm * mult, ex.weightIncrement);
 }
 
+function weeklyTargetWeightJumpPercent(
+  ex: MesoExercise,
+  week: number,
+  weeks: number,
+  settings: Settings,
+  intraJumpPercent: number,
+): number {
+  if (week <= 1) return 0;
+  const prevWeight = targetWeight(
+    ex,
+    week - 1,
+    weeks,
+    settings,
+    intraJumpPercent,
+  );
+  const curWeight = targetWeight(ex, week, weeks, settings, intraJumpPercent);
+  if (prevWeight <= 0 || curWeight <= prevWeight) return 0;
+  return ((curWeight - prevWeight) / prevWeight) * 100;
+}
+
 export function targetReps(
   ex: MesoExercise,
   week: number,
   weeks: number,
   settings: Settings,
+  intraJumpPercent = 0,
 ): number {
   const start = ex.repStart || 12;
   const end = ex.repEnd < start ? start : ex.repEnd;
@@ -500,8 +533,29 @@ export function targetReps(
   const tw = trainingWeeks(weeks);
   if (isMaintenanceExercise(ex, settings) || tw <= 1 || end === start)
     return start;
-  const t = (week - 1) / (tw - 1);
-  return start + Math.ceil((end - start) * t);
+  const maxJump =
+    typeof settings.addRepMaxJumpPercent === "number" &&
+    settings.addRepMaxJumpPercent > 0 &&
+    settings.addRepMaxJumpPercent <= 100
+      ? settings.addRepMaxJumpPercent
+      : 2.5;
+  const maxWeek = Math.min(week, tw);
+  let reps = start;
+  let prevPlanned = start;
+  for (let w = 2; w <= maxWeek; w++) {
+    const t = (w - 1) / (tw - 1);
+    const planned = start + Math.ceil((end - start) * t);
+    const step = planned - prevPlanned;
+    prevPlanned = planned;
+    if (
+      step > 0 &&
+      weeklyTargetWeightJumpPercent(ex, w, weeks, settings, intraJumpPercent) <=
+        maxJump
+    ) {
+      reps += step;
+    }
+  }
+  return reps;
 }
 
 export function targetRIR(
@@ -626,15 +680,21 @@ export function hydrateTargets(m: Mesocycle, settingsInput: Settings): void {
         if (week.sets.length > setCount) week.sets.length = setCount;
 
         const plannedPrevFirst =
-          wi > 0 ? targetReps(ex, wi, m.weeks, settings) : 0;
+          wi > 0
+            ? targetReps(ex, wi, m.weeks, settings, m.intraJumpPercent)
+            : 0;
         const plannedCurFirst =
-          wi > 0 ? targetReps(ex, wi + 1, m.weeks, settings) : 0;
+          wi > 0
+            ? targetReps(ex, wi + 1, m.weeks, settings, m.intraJumpPercent)
+            : 0;
         const prevWeek = wi > 0 ? ex.weeks[wi - 1] : undefined;
         const prevFirstReps = prevWeek
           ? effectiveSetReps(prevWeek, 0, repDrop, plannedPrevFirst)
           : 0;
         const plannedFirstWeek =
-          wi === 0 || deload ? targetReps(ex, 1, m.weeks, settings) : 0;
+          wi === 0 || deload
+            ? targetReps(ex, 1, m.weeks, settings, m.intraJumpPercent)
+            : 0;
         const firstSetTarget = wi === 0 ? plannedFirstWeek : 0;
 
         for (const [si, set] of week.sets.entries()) {

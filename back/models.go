@@ -146,17 +146,18 @@ type RIRRange struct {
 }
 
 type Settings struct {
-	Units              string             `json:"units"`
-	Goal               string             `json:"goal"`
-	IntraJumpPercents  map[string]float64 `json:"intraJumpPercents"`
-	InterJumpPercents  map[string]float64 `json:"interJumpPercents"`
-	MaintenanceMuscles []string           `json:"maintenanceMuscles"`
-	Theme              string             `json:"theme"`
-	DisplayName        string             `json:"displayName,omitempty"`
-	MesocycleWeeks     int                `json:"mesocycleWeeks"`
-	DeloadWeightCut    string             `json:"deloadWeightCut"`
-	CompoundRIR        RIRRange           `json:"compoundRir"`
-	IsolationRIR       RIRRange           `json:"isolationRir"`
+	Units                string             `json:"units"`
+	Goal                 string             `json:"goal"`
+	IntraJumpPercents    map[string]float64 `json:"intraJumpPercents"`
+	InterJumpPercents    map[string]float64 `json:"interJumpPercents"`
+	MaintenanceMuscles   []string           `json:"maintenanceMuscles"`
+	Theme                string             `json:"theme"`
+	DisplayName          string             `json:"displayName,omitempty"`
+	MesocycleWeeks       int                `json:"mesocycleWeeks"`
+	DeloadWeightCut      string             `json:"deloadWeightCut"`
+	AddRepMaxJumpPercent float64            `json:"addRepMaxJumpPercent"`
+	CompoundRIR          RIRRange           `json:"compoundRir"`
+	IsolationRIR         RIRRange           `json:"isolationRir"`
 }
 
 type State struct {
@@ -180,12 +181,13 @@ func DefaultSettings() Settings {
 			"cut":         2.5,
 			"maintenance": 0,
 		},
-		MaintenanceMuscles: []string{},
-		Theme:              "dark",
-		MesocycleWeeks:     5,
-		DeloadWeightCut:    "none",
-		CompoundRIR:        RIRRange{Start: 3, End: 0, Configured: true},
-		IsolationRIR:       RIRRange{Start: 3, End: 0, Configured: true},
+		MaintenanceMuscles:   []string{},
+		Theme:                "dark",
+		MesocycleWeeks:       5,
+		DeloadWeightCut:      "none",
+		AddRepMaxJumpPercent: 2.5,
+		CompoundRIR:          RIRRange{Start: 3, End: 0, Configured: true},
+		IsolationRIR:         RIRRange{Start: 3, End: 0, Configured: true},
 	}
 }
 

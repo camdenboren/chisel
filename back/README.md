@@ -58,7 +58,7 @@ Built-in exercises and templates are constructed once at startup and cached. Bui
 
 ### Settings and state
 
-`State` contains custom exercises, saved templates, mesocycles, and settings. Settings include units, goal, per-goal intra-mesocycle ramp percentages and inter-mesocycle jump percentages, maintenance muscles, theme, display name, default mesocycle length (1–12 weeks, default 5), deload weight cut (`none`, `full`, `second-half`), and separate compound/isolation RIR ranges. Defaults are intra `7.5/5/0%` and inter `5/2.5/0%` for bulk/cut/maintenance.
+`State` contains custom exercises, saved templates, mesocycles, and settings. Settings include units, goal, per-goal intra-mesocycle ramp percentages and inter-mesocycle jump percentages, maintenance muscles, theme, display name, default mesocycle length (1–12 weeks, default 5), deload weight cut (`none`, `full`, `second-half`), the add-rep weight-jump cutoff (default `2.5%`), and separate compound/isolation RIR ranges. Defaults are intra `7.5/5/0%` and inter `5/2.5/0%` for bulk/cut/maintenance.
 
 ### Intensity and weights
 
@@ -77,6 +77,7 @@ The final week of a multi-week mesocycle is a deload (`trainingWeeks = weeks - 1
 `HydrateTargets` builds every week/set:
 
 - Week 1 uses planned targets; within each week, successive sets target fewer reps: Heavy `-1`, Moderate `-2`, Light `-3`, floored at 1.
+- Planned rep increases only apply when the week-over-week target weight jump (after increment rounding) is at most `addRepMaxJumpPercent` (default `2.5%`). Larger jumps add weight only.
 - Each set index autoregulates independently across training weeks: a week’s set target is the previous week’s effective reps for that same set plus the planned delta for that set, so a manual override on set 2 week 3 carries into set 2 week 4 without affecting set 1.
 - Auto-managed reps (zero or equal to their old target) update to new targets; manual overrides are preserved. `ignoreForProgression` lets a manual override stay local to its set instead of carrying into later weeks.
 - Deload week reuses week 1's set count, halves each week-1 set's effective reps independently (with per-set manual progression deltas preserved), uses week 1's target weight, and optionally halves the weight for the full week or the second half of days. Deload feedback is ignored by set recommendations and skipped by `latestFeedback`.

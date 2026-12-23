@@ -56,9 +56,9 @@ func TestInferIntensityAndWeeklyTargets(t *testing.T) {
 	if got := TargetWeight(ex, 5, weeks, DefaultSettings(), 7.5); got != 175 {
 		t.Fatalf("RDL deload weight = %v, want 175", got)
 	}
-	wantReps := []int{6, 7, 8, 9, 3}
+	wantReps := []int{6, 6, 6, 6, 3}
 	for i, want := range wantReps {
-		if got := TargetReps(ex, i+1, weeks, DefaultSettings()); got != want {
+		if got := TargetReps(ex, i+1, weeks, DefaultSettings(), 7.5); got != want {
 			t.Fatalf("RDL week %d reps = %d, want %d", i+1, got, want)
 		}
 	}
@@ -74,9 +74,9 @@ func TestInferIntensityAndWeeklyTargets(t *testing.T) {
 	if label != "Light" || base != 0.45 {
 		t.Fatalf("20+ rep intensity = %s/%v, want Light/0.45", label, base)
 	}
-	wantSkull := []int{12, 13, 14, 15, 6}
+	wantSkull := []int{12, 13, 14, 14, 6}
 	for i, want := range wantSkull {
-		if got := TargetReps(skullEx, i+1, weeks, DefaultSettings()); got != want {
+		if got := TargetReps(skullEx, i+1, weeks, DefaultSettings(), 7.5); got != want {
 			t.Fatalf("skullcrusher week %d reps = %d, want %d", i+1, got, want)
 		}
 	}
@@ -325,9 +325,9 @@ func TestRepsAutoregulateFromPreviousWeek(t *testing.T) {
 	ex := &m.Days[0].Exercises[0]
 	ex.Weeks[0].Sets[0].Reps = 10 // manual override above target
 	HydrateTargets(&m, state.Settings)
-	wantTargets := []int{6, 11, 12, 13, 5}
-	wantReps := []int{10, 11, 12, 13, 5}
-	wantSecondTargets := []int{5, 6, 7, 8, 2}
+	wantTargets := []int{6, 10, 10, 10, 5}
+	wantReps := []int{10, 10, 10, 10, 5}
+	wantSecondTargets := []int{5, 5, 5, 5, 2}
 	for wi := range wantTargets {
 		if got := ex.Weeks[wi].Sets[0].TargetReps; got != wantTargets[wi] {
 			t.Fatalf("week %d target reps = %d, want %d", wi+1, got, wantTargets[wi])
@@ -398,8 +398,8 @@ func TestIgnoreForProgressionKeepsFuturePlanned(t *testing.T) {
 	if got := ex.Weeks[0].Sets[0].Reps; got != 10 {
 		t.Fatalf("current set reps = %d, want 10", got)
 	}
-	if got := ex.Weeks[1].Sets[0].TargetReps; got != 7 {
-		t.Fatalf("week 2 target reps = %d, want planned 7", got)
+	if got := ex.Weeks[1].Sets[0].TargetReps; got != 6 {
+		t.Fatalf("week 2 target reps = %d, want planned 6", got)
 	}
 }
 
@@ -416,16 +416,16 @@ func TestSecondSetAutoregulatesFromPreviousWeek(t *testing.T) {
 		}},
 	}, state)
 	ex := &m.Days[0].Exercises[0]
-	ex.Weeks[2].Sets[1].Reps = 6 // week 3 second set: target 7, entered 6
+	ex.Weeks[2].Sets[1].Reps = 6 // week 3 second set: target 5, entered 6
 	HydrateTargets(&m, state.Settings)
 	if got := ex.Weeks[2].Sets[1].Reps; got != 6 {
 		t.Fatalf("manual second-set override = %d, want 6", got)
 	}
-	if got := ex.Weeks[3].Sets[1].TargetReps; got != 7 {
-		t.Fatalf("week 4 second-set target = %d, want 7", got)
+	if got := ex.Weeks[3].Sets[1].TargetReps; got != 6 {
+		t.Fatalf("week 4 second-set target = %d, want 6", got)
 	}
-	if got := ex.Weeks[3].Sets[1].Reps; got != 7 {
-		t.Fatalf("week 4 second-set reps = %d, want 7", got)
+	if got := ex.Weeks[3].Sets[1].Reps; got != 6 {
+		t.Fatalf("week 4 second-set reps = %d, want 6", got)
 	}
 }
 
@@ -445,7 +445,7 @@ func TestManualRepsPropagateToDeload(t *testing.T) {
 	if got := ex.Weeks[4].Sets[0].TargetReps; got != 3 {
 		t.Fatalf("initial deload target reps = %d, want 3", got)
 	}
-	ex.Weeks[2].Sets[0].Reps = 10 // week 3 target is 8, +2 manual
+	ex.Weeks[2].Sets[0].Reps = 8 // week 3 target is 6, +2 manual
 	HydrateTargets(&m, state.Settings)
 	if got := ex.Weeks[4].Sets[0].TargetReps; got != 5 {
 		t.Fatalf("deload target reps after manual change = %d, want 5", got)
@@ -476,6 +476,43 @@ func TestDeloadHalvesEachStartingSetIndependently(t *testing.T) {
 	}
 	if got0, got1 := ex.Weeks[4].Sets[0].TargetReps, ex.Weeks[4].Sets[1].TargetReps; got0 != 4 || got1 != 4 {
 		t.Fatalf("deload reps = %d,%d, want 4,4", got0, got1)
+	}
+}
+
+func TestAddRepOnlyWhenWeightJumpIsSmall(t *testing.T) {
+	state := DefaultState()
+	// Bench: 135 -> 137.5 is a 1.85% jump, so add a rep.
+	bench := MesoExercise{RepStart: 6, RepEnd: 9, Base10RM: 142, WeightIncrement: 2.5}
+	if got := TargetWeight(bench, 1, 5, state.Settings, 7.5); got != 135 {
+		t.Fatalf("bench week 1 weight = %v, want 135", got)
+	}
+	if got := TargetWeight(bench, 2, 5, state.Settings, 7.5); got != 137.5 {
+		t.Fatalf("bench week 2 weight = %v, want 137.5", got)
+	}
+	if got := TargetReps(bench, 2, 5, state.Settings, 7.5); got != 7 {
+		t.Fatalf("bench week 2 reps = %d, want 7", got)
+	}
+
+	// Curl: 45 -> 47.5 is a 5.56% jump, so keep reps and add weight only.
+	curl := MesoExercise{RepStart: 6, RepEnd: 9, Base10RM: 48, WeightIncrement: 2.5}
+	if got := TargetWeight(curl, 1, 5, state.Settings, 7.5); got != 45 {
+		t.Fatalf("curl week 1 weight = %v, want 45", got)
+	}
+	if got := TargetWeight(curl, 2, 5, state.Settings, 7.5); got != 47.5 {
+		t.Fatalf("curl week 2 weight = %v, want 47.5", got)
+	}
+	if got := TargetReps(curl, 2, 5, state.Settings, 7.5); got != 6 {
+		t.Fatalf("curl week 2 reps = %d, want 6", got)
+	}
+	// Week 3's weight is flat at 47.5 (0% jump), so it adds the rep then.
+	if got := TargetReps(curl, 3, 5, state.Settings, 7.5); got != 7 {
+		t.Fatalf("curl week 3 reps = %d, want 7", got)
+	}
+
+	// The cutoff is configurable.
+	state.Settings.AddRepMaxJumpPercent = 1
+	if got := TargetReps(bench, 2, 5, state.Settings, 7.5); got != 6 {
+		t.Fatalf("bench week 2 reps at 1%% cutoff = %d, want 6", got)
 	}
 }
 

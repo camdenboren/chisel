@@ -119,6 +119,9 @@ func normalizeState(s *State) {
 		s.Settings.MesocycleWeeks = 5
 	}
 	s.Settings.DeloadWeightCut = normalizeDeloadWeightCut(s.Settings.DeloadWeightCut)
+	if s.Settings.AddRepMaxJumpPercent <= 0 || s.Settings.AddRepMaxJumpPercent > 100 {
+		s.Settings.AddRepMaxJumpPercent = def.AddRepMaxJumpPercent
+	}
 	s.Settings.CompoundRIR = normalizeRIRRange(s.Settings.CompoundRIR)
 	s.Settings.IsolationRIR = normalizeRIRRange(s.Settings.IsolationRIR)
 	for i := range s.Mesocycles {
