@@ -439,6 +439,8 @@ describe("Chisel golden paths", () => {
     cy.get('[data-testid="log-button"]').first().click();
     cy.get('[data-testid="log-button"]').eq(1).click();
     cy.get('[data-testid="recommended-sets"]').should("not.exist");
+    cy.contains("Low pump").click();
+    cy.contains("Not enough").click();
     cy.contains("Close").click();
     cy.contains("Feedback saved").should("be.visible");
 
