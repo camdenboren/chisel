@@ -9,7 +9,6 @@ import {
   Wrench,
   PlusCircle,
   UserCog,
-  LogOut,
   Menu,
 } from "lucide-react";
 import type {
@@ -165,7 +164,6 @@ export default function App() {
   const [summaryMesoId, setSummaryMesoId] = React.useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = React.useState(false);
   const [toast, setToast] = React.useState("");
-  const [templatesTab, setTemplatesTab] = React.useState("builtin");
   const [syncStatus, setSyncStatus] = React.useState<SyncStatus>("synced");
 
   const stateRef = React.useRef<State | null>(null);
@@ -566,7 +564,6 @@ export default function App() {
       builder?.editingTemplateId ? "Template updated" : "Template saved",
     );
     setBuilder(null);
-    setTemplatesTab("saved");
     setView("templates");
     return Promise.resolve();
   }
@@ -762,13 +759,6 @@ export default function App() {
           </button>
         );
       })}
-      <button
-        type="button"
-        className="flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-muted-foreground hover:bg-accent/60 hover:text-foreground"
-        onClick={logout}
-      >
-        <LogOut className="size-4" /> Sign out
-      </button>
     </nav>
   );
 
@@ -881,8 +871,6 @@ export default function App() {
           );
           showToast("Template deleted");
         }}
-        tab={templatesTab}
-        onTabChange={setTemplatesTab}
       />
     );
   } else if (view === "custom") {
@@ -900,6 +888,7 @@ export default function App() {
         builtinTemplates={builtinTemplates}
         savedTemplates={state.templates}
         onUseTemplate={useTemplate}
+        onFindTemplate={() => navigate("templates")}
         onBuildScratch={buildScratch}
       />
     );
@@ -972,7 +961,11 @@ export default function App() {
             </Button>
           </div>
         </header>
-        <main className="mx-auto max-w-6xl px-4 pt-5 pb-[calc(4rem_+_env(safe-area-inset-bottom))] sm:px-6 md:py-8">
+        <main
+          className={`mx-auto px-4 pt-5 pb-[calc(4rem_+_env(safe-area-inset-bottom))] sm:px-6 md:py-8 ${
+            builder ? "max-w-[85rem]" : "max-w-6xl"
+          }`}
+        >
           {content}
         </main>
       </div>

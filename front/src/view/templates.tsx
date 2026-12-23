@@ -6,7 +6,6 @@ import { Plus, MoreVertical, Trash2, Pencil, Copy } from "lucide-react";
 import type { Template } from "@/util/types";
 import { Button } from "@/comp/ui/button";
 import { Badge } from "@/comp/ui/badge";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/comp/ui/tabs";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,14 +14,57 @@ import {
 } from "@/comp/ui/dropdown-menu";
 import { TemplateDetailDialog } from "@/comp/template-detail-dialog";
 
+function FilterChip({
+  active,
+  onClick,
+  testId,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  testId: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      data-testid={testId}
+      aria-pressed={active}
+      className="cursor-pointer select-none"
+    >
+      <Badge variant={active ? "default" : "outline"}>{children}</Badge>
+    </button>
+  );
+}
+
+function FilterGroup({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <div className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+        {label}
+      </div>
+      <div className="flex flex-wrap gap-1.5">{children}</div>
+    </div>
+  );
+}
+
 function TemplateCard({
   tpl,
+  builtIn = !!tpl.builtIn,
   onOpen,
   onDelete,
   onEdit,
   onDuplicate,
 }: {
   tpl: Template;
+  builtIn?: boolean;
   onOpen: () => void;
   onDelete?: () => void;
   onEdit?: () => void;
@@ -45,7 +87,7 @@ function TemplateCard({
         <div className="mt-1 flex flex-wrap gap-1.5">
           <Badge variant="muted">{tpl.daysPerWeek}/WEEK</Badge>
           <Badge variant="muted">{tpl.sex.toUpperCase()}</Badge>
-          {!tpl.builtIn && <Badge variant="outline">Saved</Badge>}
+          <Badge variant="outline">{builtIn ? "Built-in" : "Saved"}</Badge>
         </div>
       </button>
       {(onDelete || onEdit || onDuplicate) && (
@@ -90,8 +132,6 @@ export function TemplatesView({
   onEdit,
   onDuplicate,
   onDelete,
-  tab,
-  onTabChange,
 }: {
   builtinTemplates: Template[];
   savedTemplates: Template[];
@@ -100,17 +140,44 @@ export function TemplatesView({
   onEdit: (tpl: Template) => void;
   onDuplicate: (tpl: Template) => void;
   onDelete: (tpl: Template) => void;
-  tab?: string;
-  onTabChange?: (v: string) => void;
 }) {
   const [sex, setSex] = React.useState("All");
+  const [daysPerWeek, setDaysPerWeek] = React.useState("All");
+  const [type, setType] = React.useState<"all" | "builtin" | "saved">("all");
   const [detail, setDetail] = React.useState<Template | null>(null);
-  const filteredBuiltin = builtinTemplates.filter(
-    (t) => sex === "All" || t.sex === sex || t.sex === "All",
+  const allTemplates = React.useMemo(
+    () => [
+      ...builtinTemplates.map((tpl) => ({ tpl, builtIn: true })),
+      ...savedTemplates.map((tpl) => ({ tpl, builtIn: false })),
+    ],
+    [builtinTemplates, savedTemplates],
   );
-  const filteredSaved = savedTemplates.filter(
-    (t) => sex === "All" || t.sex === sex || t.sex === "All",
+  const dayOptions = React.useMemo(
+    () =>
+      Array.from(new Set(allTemplates.map(({ tpl }) => tpl.daysPerWeek)))
+        .filter((n) => Number.isFinite(n) && n > 0)
+        .reduce<number[]>((sorted, n) => {
+          const index = sorted.findIndex((x) => x > n);
+          if (index === -1) sorted.push(n);
+          else sorted.splice(index, 0, n);
+          return sorted;
+        }, []),
+    [allTemplates],
   );
+  const filteredTemplates = allTemplates.filter(({ tpl, builtIn }) => {
+    if (sex !== "All" && tpl.sex !== sex && tpl.sex !== "All") return false;
+    if (daysPerWeek !== "All" && tpl.daysPerWeek !== Number(daysPerWeek))
+      return false;
+    if (type === "builtin" && !builtIn) return false;
+    if (type === "saved" && builtIn) return false;
+    return true;
+  });
+
+  function clearFilters() {
+    setSex("All");
+    setDaysPerWeek("All");
+    setType("all");
+  }
 
   return (
     <div className="space-y-5" data-testid="templates-view">
@@ -120,71 +187,89 @@ export function TemplatesView({
           <Plus className="size-4" /> New
         </Button>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {["All", "Male", "Female"].map((s) => (
-          <Badge
-            key={s}
-            variant={sex === s ? "default" : "outline"}
-            className="cursor-pointer"
-            onClick={() => setSex(s)}
+      <div className="space-y-3 rounded-xl border bg-card p-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold">Filters</h2>
+          <button
+            type="button"
+            className="text-xs font-medium text-muted-foreground"
+            onClick={clearFilters}
+            data-testid="clear-template-filters"
           >
-            {s.toUpperCase()}
-          </Badge>
-        ))}
-        <button
-          type="button"
-          className="ml-auto text-xs font-medium text-muted-foreground"
-          onClick={() => setSex("All")}
-        >
-          CLEAR
-        </button>
-      </div>
-      <Tabs
-        value={tab}
-        onValueChange={onTabChange}
-        defaultValue={tab ? undefined : "builtin"}
-      >
-        <TabsList className="w-full">
-          <TabsTrigger value="builtin" className="flex-1">
-            Built-in templates
-          </TabsTrigger>
-          <TabsTrigger value="saved" className="flex-1">
-            Saved templates
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="builtin">
-          <div className="rounded-xl border bg-card">
-            {filteredBuiltin.map((tpl) => (
-              <TemplateCard
-                key={tpl.id}
-                tpl={tpl}
-                onOpen={() => setDetail(tpl)}
-                onDuplicate={() => onDuplicate(tpl)}
-              />
+            CLEAR
+          </button>
+        </div>
+        <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+          <FilterGroup label="Sex">
+            {["All", "Male", "Female"].map((s) => (
+              <FilterChip
+                key={s}
+                active={sex === s}
+                onClick={() => setSex(s)}
+                testId={`filter-sex-${s.toLowerCase()}`}
+              >
+                {s.toUpperCase()}
+              </FilterChip>
             ))}
+          </FilterGroup>
+          <FilterGroup label="Days / week">
+            <FilterChip
+              active={daysPerWeek === "All"}
+              onClick={() => setDaysPerWeek("All")}
+              testId="filter-days-all"
+            >
+              ALL
+            </FilterChip>
+            {dayOptions.map((d) => (
+              <FilterChip
+                key={d}
+                active={daysPerWeek === String(d)}
+                onClick={() => setDaysPerWeek(String(d))}
+                testId={`filter-days-${d}`}
+              >
+                {d}/WEEK
+              </FilterChip>
+            ))}
+          </FilterGroup>
+          <FilterGroup label="Type">
+            {(
+              [
+                ["all", "ALL"],
+                ["builtin", "BUILT-IN"],
+                ["saved", "SAVED"],
+              ] as const
+            ).map(([value, label]) => (
+              <FilterChip
+                key={value}
+                active={type === value}
+                onClick={() => setType(value)}
+                testId={`filter-type-${value}`}
+              >
+                {label}
+              </FilterChip>
+            ))}
+          </FilterGroup>
+        </div>
+      </div>
+      <div className="rounded-xl border bg-card" data-testid="templates-list">
+        {filteredTemplates.length === 0 ? (
+          <div className="p-8 text-center text-sm text-muted-foreground">
+            No templates match your filters.
           </div>
-        </TabsContent>
-        <TabsContent value="saved">
-          <div className="rounded-xl border bg-card">
-            {filteredSaved.length === 0 ? (
-              <div className="p-8 text-center text-sm text-muted-foreground">
-                No saved templates yet.
-              </div>
-            ) : (
-              filteredSaved.map((tpl) => (
-                <TemplateCard
-                  key={tpl.id}
-                  tpl={tpl}
-                  onOpen={() => setDetail(tpl)}
-                  onEdit={() => onEdit(tpl)}
-                  onDuplicate={() => onDuplicate(tpl)}
-                  onDelete={() => onDelete(tpl)}
-                />
-              ))
-            )}
-          </div>
-        </TabsContent>
-      </Tabs>
+        ) : (
+          filteredTemplates.map(({ tpl, builtIn }) => (
+            <TemplateCard
+              key={tpl.id}
+              tpl={tpl}
+              builtIn={builtIn}
+              onOpen={() => setDetail(tpl)}
+              onEdit={builtIn ? undefined : () => onEdit(tpl)}
+              onDuplicate={() => onDuplicate(tpl)}
+              onDelete={builtIn ? undefined : () => onDelete(tpl)}
+            />
+          ))
+        )}
+      </div>
       <TemplateDetailDialog
         template={detail}
         open={!!detail}
