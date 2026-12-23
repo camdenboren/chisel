@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: Camden Boren
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import type { DraftDay, Exercise, Template } from "@/util/types";
-import { defaultDayNames } from "@/util/types";
-import { uid } from "@/util/progression";
+import type { DraftDay, Exercise, Mesocycle, Template } from "./types.ts";
+import { defaultDayNames } from "./types.ts";
+import { uid } from "./progression.ts";
 
 export function templateToDraftDays(
   tpl: Template,
@@ -35,5 +35,27 @@ export function templateToDraftDays(
         maintenance: g.maintenance || false,
       };
     }),
+  }));
+}
+
+export function mesocycleToDraftDays(meso: Mesocycle): DraftDay[] {
+  const names = defaultDayNames(meso.days.length);
+  return meso.days.map((day, di) => ({
+    id: day.id || uid("day"),
+    name: day.name || names[di],
+    label: day.label || "",
+    muscleGroups: day.exercises.map((ex) => ({
+      id: ex.id || uid("mg"),
+      muscle: ex.muscle,
+      exerciseId: ex.exerciseId,
+      exerciseName: ex.name,
+      sets: ex.sets,
+      repStart: ex.repStart,
+      repEnd: ex.repEnd,
+      base10rm: ex.base10rm,
+      weightIncrement: ex.weightIncrement,
+      intensityTechnique: ex.intensityTechnique || "",
+      maintenance: !!ex.maintenance,
+    })),
   }));
 }

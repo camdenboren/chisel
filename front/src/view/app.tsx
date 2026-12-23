@@ -29,6 +29,7 @@ import {
   normalizeState,
   resetMesocycle,
   uid,
+  updateMesocycleFromDraft,
 } from "@/util/progression";
 import { Button } from "@/comp/ui/button";
 import { Badge } from "@/comp/ui/badge";
@@ -48,7 +49,7 @@ import { SettingsView } from "@/view/settings";
 import { SummaryDialog } from "@/comp/summary-dialog";
 import { BuilderView } from "@/view/builder";
 import { Logo } from "@/comp/logo";
-import { templateToDraftDays } from "@/util/templates";
+import { mesocycleToDraftDays, templateToDraftDays } from "@/util/templates";
 import { deepClone } from "@/util/utils";
 
 function GitHubIcon({ className }: { className?: string }) {
@@ -84,6 +85,9 @@ type BuilderState = {
   units: string;
   goal: string;
   editingTemplateId?: string;
+  editingMesoId?: string;
+  initialStartDate?: string;
+  initialDeloadWeightCut?: string;
   templateCategory?: string;
   templateSex?: string;
   templateDescription?: string;
@@ -494,6 +498,50 @@ export default function App() {
     return Promise.resolve();
   }
 
+  function updateExistingMesocycle(req: CreateMesocycleRequest): Promise<void> {
+    const current = stateRef.current;
+    if (!current || !builder?.editingMesoId) return Promise.resolve();
+    const existing = current.mesocycles.find(
+      (m) => m.id === builder.editingMesoId,
+    );
+    if (!existing) return Promise.resolve();
+    const updated = updateMesocycleFromDraft(
+      existing,
+      req,
+      current,
+      libraryRef.current,
+    );
+    commitState(
+      {
+        ...current,
+        mesocycles: current.mesocycles.map((m) =>
+          m.id === updated.id ? updated : m,
+        ),
+      },
+      "immediate",
+    );
+    setBuilder(null);
+    showToast("Mesocycle updated");
+    return Promise.resolve();
+  }
+
+  function openMesoEditor(meso: Mesocycle) {
+    setBuilder({
+      mode: "mesocycle",
+      returnView: "workout",
+      name: meso.name,
+      days: mesocycleToDraftDays(meso),
+      sourceTemplate: meso.sourceTemplate,
+      weeks: meso.weeks,
+      units: meso.units,
+      goal: meso.goal,
+      initialStartDate: meso.startedAt,
+      initialDeloadWeightCut: meso.deloadWeightCut,
+      editingMesoId: meso.id,
+      key: Date.now(),
+    });
+  }
+
   function saveTemplate(tpl: Partial<Template>): Promise<void> {
     const current = stateRef.current;
     if (!current) return Promise.resolve();
@@ -725,7 +773,7 @@ export default function App() {
   );
 
   let content: React.ReactNode;
-  if ((view === "plan" || view === "templates") && builder) {
+  if (builder) {
     const isTemplate = builder.mode === "template";
     content = (
       <BuilderView
@@ -736,7 +784,9 @@ export default function App() {
             ? builder.editingTemplateId
               ? "Edit template"
               : "Create a template"
-            : "Plan a mesocycle"
+            : builder.editingMesoId
+              ? "Edit mesocycle"
+              : "Plan a mesocycle"
         }
         initialName={builder.name}
         initialDays={builder.days}
@@ -747,6 +797,9 @@ export default function App() {
         initialCategory={builder.templateCategory}
         initialSex={builder.templateSex}
         initialDescription={builder.templateDescription}
+        initialStartDate={builder.initialStartDate}
+        initialDeloadWeightCut={builder.initialDeloadWeightCut}
+        editingMesocycle={!!builder.editingMesoId}
         settings={state.settings}
         library={library}
         customExercises={state.customExercises}
@@ -756,6 +809,7 @@ export default function App() {
         }}
         onSaveTemplate={saveTemplate}
         onCreateMesocycle={createMesocycle}
+        onUpdateMesocycle={updateExistingMesocycle}
       />
     );
   } else if (view === "workout") {
@@ -768,6 +822,7 @@ export default function App() {
         customExercises={state.customExercises}
         onUpdate={updateMesocycle}
         onSummary={() => setSummaryMesoId(selectedMeso.id)}
+        onEditMesocycle={() => openMesoEditor(selectedMeso)}
       />
     ) : (
       <div className="rounded-xl border border-dashed p-10 text-center">

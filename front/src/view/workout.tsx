@@ -204,6 +204,7 @@ export function WorkoutView({
   customExercises,
   onUpdate,
   onSummary,
+  onEditMesocycle,
 }: {
   meso: Mesocycle;
   settings: Settings;
@@ -211,6 +212,7 @@ export function WorkoutView({
   customExercises: Exercise[];
   onUpdate: (meso: Mesocycle, immediate?: boolean) => void;
   onSummary: () => void;
+  onEditMesocycle: () => void;
 }) {
   const [navStep, setNavStep] = React.useState<"day" | "week">("day");
   const [weekIdx, setWeekIdx] = React.useState(
@@ -239,7 +241,6 @@ export function WorkoutView({
   const [relabelOpen, setRelabelOpen] = React.useState(false);
   const [relabelDraft, setRelabelDraft] = React.useState("");
   const [progressOpen, setProgressOpen] = React.useState(false);
-  const [tenRmOpen, setTenRmOpen] = React.useState(false);
   const [progressionPrompt, setProgressionPrompt] =
     React.useState<ProgressionPrompt | null>(null);
   const promptedWeights = React.useRef(new Map<string, number>());
@@ -349,18 +350,6 @@ export function WorkoutView({
         set.reps = 0;
         set.ignoreForProgression = false;
         if (band.changed && adjustWeights) set.weight = 0;
-      });
-    });
-  }
-
-  function updateExerciseBase10RM(dIdx: number, exIdx: number, value: number) {
-    const base10rm = Math.max(0, roundHundredth(value));
-    updateMeso((m) => {
-      const ex = m.days[dIdx]?.exercises[exIdx];
-      if (!ex) return;
-      ex.base10rm = base10rm;
-      forEachPendingSet(ex, (set) => {
-        set.weight = 0;
       });
     });
   }
@@ -843,8 +832,11 @@ export function WorkoutView({
               <DropdownMenuItem onSelect={() => setProgressOpen(true)}>
                 <TrendingUp className="size-4" /> Progressions
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setTenRmOpen(true)}>
-                <Dumbbell className="size-4" /> Edit 10RMs
+              <DropdownMenuItem
+                onSelect={onEditMesocycle}
+                data-testid="edit-mesocycle"
+              >
+                <Dumbbell className="size-4" /> Edit mesocycle
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={onSummary}>
                 <ListChecks className="size-4" /> Summary
@@ -1444,69 +1436,6 @@ export function WorkoutView({
             >
               Save
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={tenRmOpen} onOpenChange={setTenRmOpen}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Exercise 10RMs</DialogTitle>
-            <DialogDescription>
-              Review and adjust the 10RM for every exercise in this mesocycle.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="max-h-[60vh] space-y-4 overflow-y-auto pr-1">
-            {meso.days.map((d, di) => (
-              <div key={d.id || di} className="space-y-2">
-                <div className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                  {d.name}
-                  {d.label ? ` · ${d.label}` : ""}
-                </div>
-                <div className="divide-y rounded-lg border">
-                  {d.exercises.length === 0 ? (
-                    <div className="p-3 text-xs text-muted-foreground">
-                      No exercises.
-                    </div>
-                  ) : (
-                    d.exercises.map((ex, exIdx) => (
-                      <div
-                        key={ex.id}
-                        className="flex items-center justify-between gap-3 p-3"
-                      >
-                        <div className="min-w-0">
-                          <div className="truncate text-sm font-medium">
-                            {ex.name}
-                          </div>
-                          <div className="text-xs text-muted-foreground uppercase">
-                            {ex.muscle} · {ex.repStart}-{ex.repEnd} reps
-                          </div>
-                        </div>
-                        <label className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-                          <NumberInput
-                            min={0}
-                            step={
-                              ex.weightIncrement > 0 ? ex.weightIncrement : 5
-                            }
-                            value={ex.base10rm}
-                            onChange={(value) =>
-                              updateExerciseBase10RM(di, exIdx, value)
-                            }
-                            className="h-8 w-24 text-center"
-                            aria-label={`${ex.name} 10RM`}
-                            data-testid={`tenrm-input-${di}-${exIdx}`}
-                          />
-                          <span>{meso.units}</span>
-                        </label>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-          <DialogFooter>
-            <Button onClick={() => setTenRmOpen(false)}>Close</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

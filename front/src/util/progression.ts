@@ -946,6 +946,214 @@ export function createMesocycleFromDraft(
   return m;
 }
 
+function resizeExerciseSets(ex: MesoExercise, count: number): void {
+  for (const week of ex.weeks) {
+    while (week.sets.length < count) {
+      const last = week.sets[week.sets.length - 1];
+      week.sets.push({
+        weight: 0,
+        reps: 0,
+        done: false,
+        targetWeight: last?.targetWeight ?? ex.base10rm,
+        targetReps: last?.targetReps ?? ex.repStart,
+        targetRir: last?.targetRir ?? ex.rirStart ?? 0,
+        rir: last?.targetRir ?? ex.rirStart ?? 0,
+      });
+    }
+    if (week.sets.length > count) week.sets.length = count;
+  }
+}
+
+// Updates an existing mesocycle from builder drafts while preserving matching
+// exercises' logged sets, weekly progression history, and biofeedback.
+export function updateMesocycleFromDraft(
+  prev: Mesocycle,
+  req: CreateMesocycleRequest,
+  stateInput: State,
+  library: Exercise[],
+): Mesocycle {
+  const state = {
+    ...stateInput,
+    settings: normalizeSettings(stateInput.settings),
+  };
+  const settings = state.settings;
+  const m = deepClone(prev);
+  const weeks = req.weeks || settings.mesocycleWeeks || m.weeks || 5;
+  const goal = req.goal || m.goal || settings.goal || "bulk";
+  const units = req.units || m.units || settings.units || "lb";
+  const name = req.name.trim() || "Untitled mesocycle";
+  const requestedStart = req.startedAt ? new Date(req.startedAt) : null;
+  const startedAt =
+    requestedStart && !Number.isNaN(requestedStart.getTime())
+      ? req.startedAt!
+      : m.startedAt;
+
+  const previousExercises = new Map<string, MesoExercise>();
+  for (const day of m.days) {
+    for (const ex of day.exercises) previousExercises.set(ex.id, ex);
+  }
+
+  m.name = name;
+  m.goal = goal;
+  m.units = units;
+  m.weeks = weeks;
+  m.startedAt = startedAt;
+  m.deloadWeightCut = normalizeDeloadWeightCut(
+    req.deloadWeightCut || m.deloadWeightCut || settings.deloadWeightCut,
+  );
+  if (req.sourceTemplate !== undefined) m.sourceTemplate = req.sourceTemplate;
+  if (req.notes !== undefined) m.notes = req.notes;
+  if (goal !== prev.goal) {
+    m.intraJumpPercent =
+      req.intraJumpPercent ?? settings.intraJumpPercents[goal] ?? 0;
+    m.interJumpPercent =
+      req.interJumpPercent ?? settings.interJumpPercents[goal] ?? 0;
+  }
+
+  const draftDays: DraftDay[] =
+    req.days.length > 0
+      ? req.days
+      : [{ name: "Monday", label: "Full Body", muscleGroups: [] }];
+  const dayNames = defaultDayNames(draftDays.length);
+  const doneSnapshots: {
+    set: SetLog;
+    weight: number;
+    reps: number;
+    rir?: number;
+  }[] = [];
+
+  m.days = draftDays.map((dd, di) => {
+    const prevDay = m.days.find((day) => day.id === dd.id);
+    return {
+      id: dd.id || prevDay?.id || uid("day"),
+      name: dd.name || prevDay?.name || dayNames[di],
+      label: dd.label,
+      muscleGroups: dd.muscleGroups.map((g) => ({ ...g })),
+      exercises: dd.muscleGroups.flatMap((dg) => {
+        if (!dg.exerciseId && !dg.exerciseName) return [];
+        const prevEx = dg.id ? previousExercises.get(dg.id) : undefined;
+        const def = findExerciseDefinition(
+          dg.exerciseId,
+          dg.exerciseName,
+          state,
+          library,
+        );
+        const exerciseChanged =
+          !!prevEx &&
+          ((!!dg.exerciseId && prevEx.exerciseId !== dg.exerciseId) ||
+            (!dg.exerciseId &&
+              !!dg.exerciseName &&
+              prevEx.name.toLowerCase() !== dg.exerciseName.toLowerCase()));
+        if (prevEx && !exerciseChanged) {
+          const oldBase10rm = prevEx.base10rm;
+          const oldIncrement = prevEx.weightIncrement;
+          const oldSets = prevEx.sets;
+          for (const week of prevEx.weeks) {
+            for (const set of week.sets) {
+              if (set.done) {
+                doneSnapshots.push({
+                  set,
+                  weight: set.weight,
+                  reps: set.reps,
+                  rir: set.rir,
+                });
+              }
+            }
+          }
+          prevEx.muscle = dg.muscle || prevEx.muscle;
+          prevEx.sets = Math.max(1, dg.sets || prevEx.sets);
+          if (prevEx.sets !== oldSets) resizeExerciseSets(prevEx, prevEx.sets);
+          prevEx.weightIncrement =
+            dg.weightIncrement && dg.weightIncrement > 0
+              ? dg.weightIncrement
+              : prevEx.weightIncrement;
+          prevEx.base10rm =
+            typeof dg.base10rm === "number" ? dg.base10rm : prevEx.base10rm;
+          prevEx.intensityTechnique = dg.intensityTechnique || "";
+          prevEx.maintenance = !!dg.maintenance;
+          if (dg.repStart && dg.repStart > 0) prevEx.repStart = dg.repStart;
+          if (dg.repEnd && dg.repEnd >= prevEx.repStart) {
+            prevEx.repEnd = dg.repEnd;
+          }
+          if (def) {
+            prevEx.exerciseId = def.id;
+            prevEx.name = def.name;
+            prevEx.muscle = dg.muscle || def.muscle || prevEx.muscle;
+            prevEx.secondaryMuscles = def.secondaryMuscles;
+            prevEx.equipment = def.equipment;
+            prevEx.videoUrl = def.videoUrl;
+            prevEx.isCompound = def.isCompound;
+          }
+          if (
+            prevEx.base10rm !== oldBase10rm ||
+            prevEx.weightIncrement !== oldIncrement
+          ) {
+            for (const week of prevEx.weeks) {
+              for (const set of week.sets) {
+                if (!set.done) set.weight = 0;
+              }
+            }
+          }
+          return [prevEx];
+        }
+
+        const source: Exercise =
+          def ||
+          ({
+            id: dg.exerciseId || uid("ex"),
+            name: dg.exerciseName || "Custom exercise",
+            muscle: dg.muscle,
+            equipment: "Other",
+            repStart: 12,
+            repEnd: 15,
+            base10rm: 50,
+            weightIncrement: 5,
+            isCompound: false,
+            custom: true,
+          } as Exercise);
+        const range = rirRangeFor(source.isCompound, settings);
+        const repStart =
+          dg.repStart && dg.repStart > 0 ? dg.repStart : source.repStart;
+        return [
+          {
+            id: uid("mex"),
+            exerciseId: source.id,
+            name: source.name,
+            muscle: dg.muscle || source.muscle,
+            secondaryMuscles: source.secondaryMuscles,
+            equipment: source.equipment,
+            videoUrl: source.videoUrl,
+            repStart,
+            repEnd:
+              dg.repEnd && dg.repEnd >= repStart ? dg.repEnd : source.repEnd,
+            base10rm:
+              typeof dg.base10rm === "number" ? dg.base10rm : source.base10rm,
+            isCompound: source.isCompound,
+            rirStart: range.start,
+            rirEnd: range.end,
+            intensityTechnique: dg.intensityTechnique || "",
+            maintenance: !!dg.maintenance,
+            sets: Math.max(1, dg.sets || 2),
+            weightIncrement:
+              dg.weightIncrement && dg.weightIncrement > 0
+                ? dg.weightIncrement
+                : source.weightIncrement || 5,
+            weeks: [],
+          } satisfies MesoExercise,
+        ];
+      }),
+    };
+  });
+
+  hydrateTargets(m, settings);
+  for (const snap of doneSnapshots) {
+    snap.set.weight = snap.weight;
+    snap.set.reps = snap.reps;
+    if (typeof snap.rir === "number") snap.set.rir = snap.rir;
+  }
+  return m;
+}
+
 export function estimateRepsAtWeight(
   oldReps: number,
   oldWeight: number,
