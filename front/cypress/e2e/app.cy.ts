@@ -127,14 +127,15 @@ describe("Chisel golden paths", () => {
     cy.contains("Update future workouts?").should("be.visible");
     cy.contains("Current set only").click();
     cy.get('[data-testid="log-button"]').first().click();
+    cy.get('[data-testid="log-button"]').eq(1).click();
 
     cy.contains("Feedback", { timeout: 10000 }).should("be.visible");
-    cy.get('[data-testid="recommended-sets"]').should("contain", "→");
+    cy.get('[data-testid="recommended-sets"]').should("not.exist");
     cy.contains("Joint pain").should("not.exist");
     cy.contains("Never got sore").should("not.exist");
     cy.contains("Low pump").click();
     cy.contains("Not enough").click();
-    cy.contains("Save feedback").click();
+    cy.contains("Close").click();
 
     cy.contains("Feedback saved").should("be.visible");
 
@@ -214,12 +215,14 @@ describe("Chisel golden paths", () => {
       "be.visible",
     );
     cy.get('[data-testid="log-button"]').first().click();
+    cy.get('[data-testid="log-button"]').eq(1).click();
     cy.contains("Feedback", { timeout: 10000 }).should("be.visible");
     cy.contains("Joint pain").should("not.exist");
     cy.contains("Never got sore").should("not.exist");
-    cy.contains("Cancel").click();
+    cy.contains("Close").click();
     cy.get('button[aria-label="Next workout"]').click();
     cy.get('[data-testid="log-button"]').first().click();
+    cy.get('[data-testid="log-button"]').eq(1).click();
     cy.contains("Feedback", { timeout: 10000 }).should("be.visible");
     cy.contains("Joint pain").should("be.visible");
     cy.contains("Never got sore").should("be.visible");
@@ -274,14 +277,16 @@ describe("Chisel golden paths", () => {
       .and("contain", "× 3");
     cy.contains("RIR").should("not.exist");
     cy.get('[data-testid="log-button"]').first().click();
+    cy.get('[data-testid="log-button"]').eq(1).click();
     cy.contains("Feedback", { timeout: 10000 }).should("be.visible");
     cy.contains("Joint pain").should("be.visible");
     cy.contains("Never got sore").should("be.visible");
     cy.contains("Pump").should("not.exist");
     cy.contains("Volume").should("not.exist");
-    cy.contains("Cancel").click();
+    cy.contains("Close").click();
     cy.get('button[aria-label="Next workout"]').click();
     cy.get('[data-testid="log-button"]').first().click();
+    cy.get('[data-testid="log-button"]').eq(1).click();
     cy.get('[role="dialog"]').should("not.exist");
   });
 
@@ -432,11 +437,9 @@ describe("Chisel golden paths", () => {
     cy.contains("Update future workouts?").should("be.visible");
     cy.contains("Current set only").click();
     cy.get('[data-testid="log-button"]').first().click();
-    cy.get('[data-testid="recommended-sets"]', { timeout: 10000 }).should(
-      "contain",
-      "→",
-    );
-    cy.contains("Save feedback").click();
+    cy.get('[data-testid="log-button"]').eq(1).click();
+    cy.get('[data-testid="recommended-sets"]').should("not.exist");
+    cy.contains("Close").click();
     cy.contains("Feedback saved").should("be.visible");
 
     cy.window().then((win) => {

@@ -19,6 +19,8 @@ import {
   RotateCcw,
   Weight,
   CalendarDays,
+  AlertTriangle,
+  NotebookPen,
 } from "lucide-react";
 import type {
   Biofeedback,
@@ -32,14 +34,18 @@ import type {
 } from "@/util/types";
 import { INTENSITY_TECHNIQUES } from "@/util/types";
 import {
+  calculateSets,
   estimateRepsAtWeight,
   hydrateTargets,
   inferIntensity,
   isMaintenanceExercise,
-  muscleSessionFeedbackParts,
+  muscleFeedbackForSession,
+  previousMuscleSession,
+  previousWorkoutFeedbackContext,
   resetDayWeek,
   resetExerciseWeek,
   resetMesocycle,
+  targetsMuscle,
   targetWeight,
   targetWeightMultiplier,
   uid,
@@ -594,26 +600,53 @@ export function WorkoutView({
   function applyFeedback(
     ei: number,
     feedback: Biofeedback,
-    recommendedSets: number,
+    _recommendedSets: number,
     applySets: boolean,
   ) {
-    updateExercise(
-      ei,
-      (ex) => {
-        if (!ex.weeks[weekIdx])
-          ex.weeks[weekIdx] = { week: currentWeek, sets: [] };
-        ex.weeks[weekIdx].feedback = feedback;
-        ex.weeks[weekIdx].recommendedSets = recommendedSets;
-        if (applySets && recommendedSets > 0) {
-          ex.sets = recommendedSets;
-          for (let wi = 0; wi < meso.weeks; wi++) {
-            if (!ex.weeks[wi]) ex.weeks[wi] = { week: wi + 1, sets: [] };
-            resizeWeekSets(ex, ex.weeks[wi], recommendedSets);
+    updateMeso((m) => {
+      const currentEx = m.days[dayIdx]?.exercises[ei];
+      if (!currentEx) return;
+      if (!currentEx.weeks[weekIdx]) {
+        currentEx.weeks[weekIdx] = { week: currentWeek, sets: [] };
+      }
+      currentEx.weeks[weekIdx].feedback = feedback;
+      currentEx.weeks[weekIdx].applyRecommendedSets = applySets;
+
+      // This session's lagging feedback finalizes the previous workout that
+      // trained the same muscle. Apply (or revert) its recommendation only on
+      // that workout's later weeks.
+      const prev = previousMuscleSession(m, dayIdx, weekIdx, currentEx.muscle);
+      if (!prev) return;
+      const prevDay = m.days[prev.dayIdx];
+      if (!prevDay) return;
+      const tuple = applySets
+        ? muscleFeedbackForSession(
+            m,
+            prev.dayIdx,
+            prev.weekIdx,
+            currentEx.muscle,
+          )
+        : null;
+      if (applySets && !tuple) return;
+      for (const prevEx of prevDay.exercises) {
+        if (!targetsMuscle(prevEx, currentEx.muscle)) continue;
+        const prevWeek = prevEx.weeks[prev.weekIdx];
+        const baseCount =
+          prevWeek && prevWeek.sets.length > 0
+            ? prevWeek.sets.length
+            : prevEx.sets;
+        const nextCount =
+          applySets && tuple ? calculateSets(baseCount, tuple) : baseCount;
+        if (nextCount <= 0) continue;
+        prevEx.sets = nextCount;
+        for (let wi = prev.weekIdx + 1; wi < m.weeks; wi++) {
+          if (!prevEx.weeks[wi]) {
+            prevEx.weeks[wi] = { week: wi + 1, sets: [] };
           }
+          resizeWeekSets(prevEx, prevEx.weeks[wi], nextCount);
         }
-      },
-      true,
-    );
+      }
+    }, true);
   }
 
   function addExercise(ex: Exercise) {
@@ -705,7 +738,7 @@ export function WorkoutView({
     : null;
   const feedbackContext =
     feedbackExercise && feedbackTarget
-      ? muscleSessionFeedbackParts(
+      ? previousWorkoutFeedbackContext(
           meso,
           feedbackTarget.dayIdx,
           weekIdx,
@@ -928,6 +961,16 @@ export function WorkoutView({
         {day.exercises.map((ex, ei) => {
           const week = getWeek(ex, weekIdx);
           const maintenance = isMaintenanceExercise(ex, settings);
+          const prevWeek = weekIdx > 0 ? getWeek(ex, weekIdx - 1) : null;
+          const prevExerciseComplete =
+            !!prevWeek &&
+            prevWeek.sets.length > 0 &&
+            prevWeek.sets.every((set) => set.done);
+          const previousFeedbackIncomplete =
+            prevExerciseComplete &&
+            !isDeloadWeek &&
+            muscleFeedbackForSession(meso, dayIdx, weekIdx - 1, ex.muscle) ===
+              null;
           return (
             <div key={ex.id} className="space-y-3" data-testid="exercise-card">
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -949,6 +992,17 @@ export function WorkoutView({
                     )}
                     {week.feedback && (
                       <Badge variant="success">Feedback saved</Badge>
+                    )}
+                    {previousFeedbackIncomplete && (
+                      <Badge
+                        variant="outline"
+                        className="border-amber-500/60 text-amber-500"
+                        data-testid="incomplete-feedback-warning"
+                        title="Last week's feedback was incomplete; this exercise is flying blind on set recommendations."
+                      >
+                        <AlertTriangle className="size-3" /> Incomplete feedback
+                        last week
+                      </Badge>
                     )}
                   </div>
                   <h2 className="truncate text-base font-medium sm:text-lg">
@@ -986,6 +1040,26 @@ export function WorkoutView({
                   >
                     <Info className="size-4" />
                   </Button>
+                  {feedbackMode !== "none" && (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => setFeedbackTarget({ dayIdx, exIdx: ei })}
+                      aria-label={
+                        feedbackMode === "recovery-only"
+                          ? `${ex.name} soreness & joint feedback`
+                          : `${ex.name} biofeedback`
+                      }
+                      title={
+                        feedbackMode === "recovery-only"
+                          ? "Log soreness & joint"
+                          : "Log biofeedback"
+                      }
+                      data-testid="exercise-feedback-button"
+                    >
+                      <NotebookPen className="size-4" />
+                    </Button>
+                  )}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
@@ -997,18 +1071,6 @@ export function WorkoutView({
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-56">
-                      {feedbackMode !== "none" && (
-                        <DropdownMenuItem
-                          onSelect={() => {
-                            setFeedbackTarget({ dayIdx, exIdx: ei });
-                          }}
-                        >
-                          <ListChecks className="size-4" />{" "}
-                          {feedbackMode === "recovery-only"
-                            ? "Log soreness & joint"
-                            : "Log biofeedback"}
-                        </DropdownMenuItem>
-                      )}
                       <DropdownMenuItem
                         onSelect={() =>
                           adjustExerciseSets(ei, week.sets.length + 1)
@@ -1187,8 +1249,15 @@ export function WorkoutView({
                         onClick={() => {
                           const nextDone = !set.done;
                           updateSet(ei, si, { done: nextDone }, true);
-                          if (
+                          const completesExercise =
                             nextDone &&
+                            week.sets.length > 0 &&
+                            week.sets.every(
+                              (candidate, index) =>
+                                index === si || candidate.done,
+                            );
+                          if (
+                            completesExercise &&
                             !week.feedback &&
                             feedbackMode !== "none"
                           ) {
@@ -1206,14 +1275,31 @@ export function WorkoutView({
               </div>
               {week.feedback && (
                 <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <span>Joint {week.feedback.joint}/4</span>
-                  <span>· Soreness {week.feedback.soreness}/4</span>
-                  {!isDeloadWeek && (
+                  {(week.feedback.soreness > 0 || week.feedback.joint > 0) && (
                     <>
-                      <span>· Pump {week.feedback.pump}/3</span>
-                      <span>· Volume {week.feedback.volume}/4</span>
+                      <span className="font-medium text-foreground/80">
+                        Previous:
+                      </span>
+                      <span>Soreness {week.feedback.soreness}/4</span>
+                      <span>· Joint {week.feedback.joint}/4</span>
                     </>
                   )}
+                  {!isDeloadWeek &&
+                    (week.feedback.pump > 0 ||
+                      (week.feedback.effort || 0) > 0 ||
+                      week.feedback.volume > 0) && (
+                      <>
+                        <span className="ml-1 font-medium text-foreground/80">
+                          Current:
+                        </span>
+                        <span>Pump {week.feedback.pump}/4</span>
+                        <span>
+                          · Volume{" "}
+                          {week.feedback.effort || week.feedback.volume}
+                          /4
+                        </span>
+                      </>
+                    )}
                   {!isDeloadWeek && week.recommendedSets ? (
                     <Badge variant="outline">
                       Next sets: {week.recommendedSets}
@@ -1250,7 +1336,7 @@ export function WorkoutView({
         exercise={feedbackMode !== "none" ? feedbackExercise || null : null}
         sets={feedbackExercise?.sets || 1}
         initial={feedbackWeek?.feedback}
-        context={feedbackContext}
+        previousContext={feedbackContext ?? undefined}
         showRecovery={
           feedbackMode === "recovery-only" ||
           weekIdx > 0 ||

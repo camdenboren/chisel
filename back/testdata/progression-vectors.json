@@ -796,7 +796,7 @@
           "weeks": [
             {
               "week": 1,
-              "recommendedSets": 2,
+              "recommendedSets": 0,
               "sets": [
                 {
                   "targetWeight": 20,
@@ -1014,7 +1014,7 @@
           "weeks": [
             {
               "week": 1,
-              "recommendedSets": 1,
+              "recommendedSets": 0,
               "sets": [
                 {
                   "targetWeight": 130,

@@ -174,6 +174,12 @@ export function mapBiofeedback(
   ];
 }
 
+export function isFeedbackComplete(f: Biofeedback | undefined): boolean {
+  if (!f) return false;
+  const effort = f.effort && f.effort > 0 ? f.effort : f.volume;
+  return f.pump > 0 && effort > 0 && f.soreness > 0 && f.joint > 0;
+}
+
 export function targetsMuscle(
   ex: Pick<MesoExercise, "muscle">,
   muscle: string,
@@ -302,9 +308,35 @@ function nextMuscleSession(
   return null;
 }
 
+export function previousMuscleSession(
+  m: Mesocycle,
+  dayIdx: number,
+  weekIdx: number,
+  muscle: string,
+): { dayIdx: number; weekIdx: number } | null {
+  const dayCount = m.days.length;
+  const weekCount = mesocycleWeekCount(m);
+  if (
+    !dayCount ||
+    !weekCount ||
+    weekIdx < 0 ||
+    dayIdx < 0 ||
+    dayIdx >= dayCount
+  )
+    return null;
+  const start = weekIdx * dayCount + dayIdx;
+  for (let session = start - 1; session >= 0; session--) {
+    const w = Math.floor(session / dayCount);
+    const d = session % dayCount;
+    if (dayTargetsMuscle(m, d, w, muscle)) return { dayIdx: d, weekIdx: w };
+  }
+  return null;
+}
+
 // Composes the 4-point CalculateSets feedback for one session and muscle group:
 // acute pump/effort from this session, delayed soreness/joint from the next
-// session that targets the same muscle group. Missing values default to 2.
+// session that targets the same muscle group. All four indicators must be
+// present; incomplete feedback never produces a set adjustment.
 export function muscleFeedbackForSession(
   m: Mesocycle,
   dayIdx: number,
@@ -319,17 +351,16 @@ export function muscleFeedbackForSession(
     muscle,
     excludeExerciseId,
   );
-  if (acute.pumpCount === 0 && acute.effortCount === 0) return null;
-  let recovery = emptyFeedbackAggregate();
+  if (acute.pumpCount === 0 || acute.effortCount === 0) return null;
   const next = nextMuscleSession(m, dayIdx, weekIdx, muscle);
-  if (next) {
-    recovery = aggregateMuscleSessionFeedback(
-      m,
-      next.dayIdx,
-      next.weekIdx,
-      muscle,
-    );
-  }
+  if (!next) return null;
+  const recovery = aggregateMuscleSessionFeedback(
+    m,
+    next.dayIdx,
+    next.weekIdx,
+    muscle,
+  );
+  if (recovery.sorenessCount === 0 || recovery.jointCount === 0) return null;
   return [
     aggregateValue(acute.pumpSum, acute.pumpCount),
     aggregateValue(acute.effortSum, acute.effortCount),
@@ -408,6 +439,50 @@ export function muscleSessionFeedbackParts(
     acuteEffort: acute.effort,
     recoverySoreness: recovery.soreness,
     recoveryJoint: recovery.joint,
+  };
+}
+
+export interface PreviousWorkoutFeedbackContext {
+  dayIdx: number;
+  weekIdx: number;
+  sets: number;
+  pump: number[];
+  effort: number[];
+  soreness: number[];
+  joint: number[];
+}
+
+// Context for the previous muscle session that this session's lagging
+// soreness/joint feedback finalizes.
+export function previousWorkoutFeedbackContext(
+  m: Mesocycle,
+  dayIdx: number,
+  weekIdx: number,
+  muscle: string,
+  excludeExerciseId?: string,
+): PreviousWorkoutFeedbackContext | null {
+  const prev = previousMuscleSession(m, dayIdx, weekIdx, muscle);
+  if (!prev) return null;
+  const previous = collectSessionFeedback(m, prev.dayIdx, prev.weekIdx, muscle);
+  const current = collectSessionFeedback(
+    m,
+    dayIdx,
+    weekIdx,
+    muscle,
+    excludeExerciseId,
+  );
+  const day = m.days[prev.dayIdx];
+  const target = day?.exercises.find((ex) => targetsMuscle(ex, muscle));
+  if (!target) return null;
+  const prevWeek = target.weeks[prev.weekIdx];
+  return {
+    dayIdx: prev.dayIdx,
+    weekIdx: prev.weekIdx,
+    sets: prevWeek?.sets.length || target.sets,
+    pump: previous.pump,
+    effort: previous.effort,
+    soreness: current.soreness,
+    joint: current.joint,
   };
 }
 
@@ -626,6 +701,7 @@ export function resetExerciseWeek(ex: MesoExercise, weekIdx: number): void {
   if (!week) return;
   for (const set of week.sets) resetSetLog(set);
   delete week.feedback;
+  delete week.applyRecommendedSets;
   week.recommendedSets = 0;
 }
 
@@ -1259,13 +1335,13 @@ export function nextMesocycle(
           break;
         }
       }
-      if (latestFeedback) {
+      if (isFeedbackComplete(latestFeedback)) {
         let newSets = calculateSets(
           prevEx.sets,
-          mapBiofeedback(latestFeedback),
+          mapBiofeedback(latestFeedback!),
         );
         if (
-          latestFeedback.pump + latestFeedback.soreness < 4 &&
+          latestFeedback!.pump + latestFeedback!.soreness < 4 &&
           newSets <= prevEx.sets
         ) {
           newSets = prevEx.sets + 1;

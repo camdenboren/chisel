@@ -6,7 +6,9 @@
       "id": "cex_1",
       "name": "Cable Pullover",
       "muscle": "Back",
-      "secondaryMuscles": ["Chest"],
+      "secondaryMuscles": [
+        "Chest"
+      ],
       "equipment": "Cable",
       "videoUrl": "https://example.com/video",
       "notes": "Keep elbows fixed",
@@ -98,7 +100,10 @@
               "exerciseId": "flat-barbell-bench-press",
               "name": "Flat Barbell Bench Press",
               "muscle": "Chest",
-              "secondaryMuscles": ["Triceps", "Shoulders"],
+              "secondaryMuscles": [
+                "Triceps",
+                "Shoulders"
+              ],
               "equipment": "Barbell",
               "videoUrl": "https://example.com/bench",
               "repStart": 6,
@@ -139,7 +144,8 @@
                     "effort": 2
                   },
                   "recommendedSets": 3,
-                  "notes": "Week notes"
+                  "notes": "Week notes",
+                  "applyRecommendedSets": true
                 }
               ]
             }
@@ -151,15 +157,33 @@
   "settings": {
     "units": "lb",
     "goal": "bulk",
-    "intraJumpPercents": { "bulk": 7.5, "cut": 5, "maintenance": 0 },
-    "interJumpPercents": { "bulk": 5, "cut": 2.5, "maintenance": 0 },
-    "maintenanceMuscles": ["Biceps"],
+    "intraJumpPercents": {
+      "bulk": 7.5,
+      "cut": 5,
+      "maintenance": 0
+    },
+    "interJumpPercents": {
+      "bulk": 5,
+      "cut": 2.5,
+      "maintenance": 0
+    },
+    "maintenanceMuscles": [
+      "Biceps"
+    ],
     "theme": "dark",
     "displayName": "Test User",
     "mesocycleWeeks": 5,
     "deloadWeightCut": "none",
     "addRepMaxJumpPercent": 2.5,
-    "compoundRir": { "start": 3, "end": 0, "configured": true },
-    "isolationRir": { "start": 3, "end": 0, "configured": true }
+    "compoundRir": {
+      "start": 3,
+      "end": 0,
+      "configured": true
+    },
+    "isolationRir": {
+      "start": 3,
+      "end": 0,
+      "configured": true
+    }
   }
 }

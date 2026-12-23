@@ -959,12 +959,8 @@ export default function App() {
             <Logo className="size-6" /> chisel
           </div>
           <div className="flex items-center gap-2">
-            {syncStatus !== "synced" && (
-              <Badge
-                variant={syncStatus === "offline" ? "destructive" : "outline"}
-              >
-                {syncLabel}
-              </Badge>
+            {syncStatus === "offline" && (
+              <Badge variant="destructive">{syncLabel}</Badge>
             )}
             <Button
               variant="ghost"
@@ -977,18 +973,6 @@ export default function App() {
           </div>
         </header>
         <main className="mx-auto max-w-6xl px-4 pt-5 pb-[calc(4rem_+_env(safe-area-inset-bottom))] sm:px-6 md:py-8">
-          {syncStatus !== "synced" && (
-            <div
-              className="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"
-              data-testid="offline-banner"
-            >
-              {syncStatus === "offline"
-                ? "You are offline. Changes are saved on this device and will sync when you reconnect."
-                : syncStatus === "syncing"
-                  ? "Syncing local changes…"
-                  : "Changes are queued and will sync shortly."}
-            </div>
-          )}
           {content}
         </main>
       </div>
@@ -1007,6 +991,16 @@ export default function App() {
         open={!!summaryMesoId}
         onOpenChange={(v) => !v && setSummaryMesoId(null)}
       />
+
+      {syncStatus === "offline" && (
+        <div
+          className="fixed top-[calc(1rem_+_env(safe-area-inset-top))] left-1/2 z-100 w-[min(92vw,32rem)] -translate-x-1/2 rounded-lg border border-amber-500/40 bg-popover px-3 py-2 text-xs text-amber-200 shadow-lg"
+          data-testid="offline-banner"
+        >
+          You are offline. Changes are saved on this device and will sync when
+          you reconnect.
+        </div>
+      )}
 
       {toast && (
         <div
