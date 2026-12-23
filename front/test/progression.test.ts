@@ -191,6 +191,38 @@ test("nextMesocycle golden vectors", () => {
   );
 });
 
+test("incomplete biofeedback never recommends or applies set changes", () => {
+  const m = structuredClone(fixture.hydrate.mesocycle) as Mesocycle;
+  const settings = normalizeSettings(fixture.hydrate.settings as Settings);
+  for (const day of m.days) {
+    for (const ex of day.exercises) {
+      for (const week of ex.weeks) delete week.feedback;
+    }
+  }
+  m.days[0].exercises[0].weeks[0].feedback = {
+    joint: 0,
+    soreness: 0,
+    pump: 1,
+    volume: 1,
+  };
+  hydrateTargets(m, settings);
+  assert.equal(m.days[0].exercises[0].weeks[0].recommendedSets, 0);
+
+  const nextMeso = structuredClone(fixture.next.mesocycle) as Mesocycle;
+  const nextSettings = normalizeSettings(fixture.next.settings as Settings);
+  hydrateTargets(nextMeso, nextSettings);
+  const partialEx = nextMeso.days[0].exercises[0];
+  const partialWeek = Math.max(0, partialEx.weeks.length - 2);
+  partialEx.weeks[partialWeek].feedback = {
+    joint: 0,
+    soreness: 4,
+    pump: 1,
+    volume: 1,
+  };
+  const next = nextMesocycle(nextMeso, nextSettings);
+  assert.equal(next.days[0].exercises[0].sets, partialEx.sets);
+});
+
 test("reset helpers clear set logs, feedback, and mesocycle progress", () => {
   const m = structuredClone(fixture.hydrate.mesocycle) as Mesocycle;
   const settings = normalizeSettings(fixture.hydrate.settings as Settings);

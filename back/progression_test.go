@@ -662,23 +662,26 @@ func TestRecommendedSetsUseMuscleGroupFeedback(t *testing.T) {
 	bench := &m.Days[0].Exercises[0]
 	fly := &m.Days[1].Exercises[0]
 
-	// Workout A (Monday) week 1: low pump/volume. The soreness/joint logged here
-	// describes recovery from before the mesocycle, so it must not affect A itself.
+	// Workout A (Monday) week 1: low pump/volume, but the next Chest session has
+	// not logged soreness/joint yet, so feedback is incomplete and must not
+	// recommend a set adjustment. A's own soreness/joint also describe recovery
+	// from before the mesocycle, not A itself.
 	bench.Weeks[0].Feedback = &Biofeedback{Pump: 1, Volume: 1, Soreness: 4, Joint: 4}
 	HydrateTargets(&m, state.Settings)
-	if got := bench.Weeks[0].RecommendedSets; got != 3 {
-		t.Fatalf("A week 1 should ignore its own delayed soreness/joint, recommendedSets = %d, want 3", got)
+	if got := bench.Weeks[0].RecommendedSets; got != 0 {
+		t.Fatalf("incomplete A week 1 feedback should not recommend sets, got %d want 0", got)
 	}
 
 	// Workout B (Thursday) week 1 reports delayed soreness/joint from workout A.
-	// That recovery feedback must lower workout A's next set recommendation.
+	// That recovery feedback completes A's four indicators and lowers A's next
+	// set recommendation. B still lacks recovery feedback from its next session.
 	fly.Weeks[0].Feedback = &Biofeedback{Pump: 2, Volume: 2, Soreness: 4, Joint: 4}
 	HydrateTargets(&m, state.Settings)
 	if got := bench.Weeks[0].RecommendedSets; got != 1 {
 		t.Fatalf("A week 1 recommendedSets from A pump/volume + B soreness/joint = %d, want 1", got)
 	}
-	if got := fly.Weeks[0].RecommendedSets; got != 3 {
-		t.Fatalf("B week 1 recommendedSets from B pump/volume only = %d, want 3", got)
+	if got := fly.Weeks[0].RecommendedSets; got != 0 {
+		t.Fatalf("incomplete B week 1 feedback should not recommend sets, got %d want 0", got)
 	}
 }
 
@@ -729,5 +732,26 @@ func TestMuscleGroupFeedbackAveragesAndFindsNextSession(t *testing.T) {
 	// its own and must not produce a recommendation.
 	if _, ok = MuscleFeedbackForSession(&m, 1, 0, "Chest"); ok {
 		t.Fatalf("recovery-only feedback should not count as acute session feedback")
+	}
+}
+
+func TestIncompleteFeedbackNeverAdjustsSets(t *testing.T) {
+	state := DefaultState()
+	m := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name:  "Incomplete feedback",
+		Weeks: 2,
+		Days: []DraftDay{{Name: "Monday", MuscleGroups: []DraftMuscleGroup{
+			{Muscle: "Chest", ExerciseID: "flat-barbell-bench-press", Sets: 2},
+		}}},
+	}, state)
+	bench := &m.Days[0].Exercises[0]
+	bench.Weeks[0].Feedback = &Biofeedback{Pump: 1, Volume: 1, Soreness: 0, Joint: 0}
+	HydrateTargets(&m, state.Settings)
+	if got := bench.Weeks[0].RecommendedSets; got != 0 {
+		t.Fatalf("incomplete muscle feedback recommendedSets = %d, want 0", got)
+	}
+	next := NextMesocycle(m, state.Settings)
+	if got := next.Days[0].Exercises[0].Sets; got != bench.Sets {
+		t.Fatalf("incomplete feedback changed next mesocycle sets = %d, want %d", got, bench.Sets)
 	}
 }

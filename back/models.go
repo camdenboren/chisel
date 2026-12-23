@@ -112,11 +112,12 @@ type MesoExercise struct {
 }
 
 type ExerciseWeek struct {
-	Week            int          `json:"week"`
-	Sets            []SetLog     `json:"sets"`
-	Feedback        *Biofeedback `json:"feedback,omitempty"`
-	RecommendedSets int          `json:"recommendedSets,omitempty"`
-	Notes           string       `json:"notes,omitempty"`
+	Week                 int          `json:"week"`
+	Sets                 []SetLog     `json:"sets"`
+	Feedback             *Biofeedback `json:"feedback,omitempty"`
+	RecommendedSets      int          `json:"recommendedSets,omitempty"`
+	ApplyRecommendedSets bool         `json:"applyRecommendedSets,omitempty"`
+	Notes                string       `json:"notes,omitempty"`
 }
 
 type SetLog struct {

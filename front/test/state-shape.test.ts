@@ -154,6 +154,7 @@ const sample = {
                     effort: 2,
                   },
                   recommendedSets: 3,
+                  applyRecommendedSets: true,
                   notes: "Week notes",
                 },
               ],

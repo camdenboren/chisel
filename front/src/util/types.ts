@@ -83,6 +83,7 @@ export interface ExerciseWeek {
   sets: SetLog[];
   feedback?: Biofeedback;
   recommendedSets?: number;
+  applyRecommendedSets?: boolean;
   notes?: string;
 }
 

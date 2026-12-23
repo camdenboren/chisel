@@ -134,6 +134,17 @@ func MapBiofeedback(f Biofeedback) [4]int {
 	}
 }
 
+func feedbackComplete(f *Biofeedback) bool {
+	if f == nil || f.Pump <= 0 || f.Soreness <= 0 || f.Joint <= 0 {
+		return false
+	}
+	effort := f.Effort
+	if effort <= 0 {
+		effort = f.Volume
+	}
+	return effort > 0
+}
+
 func exerciseTargetsMuscle(ex MesoExercise, muscle string) bool {
 	muscle = strings.TrimSpace(muscle)
 	if muscle == "" {
@@ -267,15 +278,20 @@ func nextMuscleSession(m *Mesocycle, dayIdx, weekIdx int, muscle string) (int, i
 //   - soreness and joint pain come from the next session targeting that muscle,
 //     where recovery from this session is reported
 //
-// Missing feedback dimensions fall back to 2 (neutral).
+// All four indicators must be present; incomplete feedback never produces a set
+// adjustment.
 func MuscleFeedbackForSession(m *Mesocycle, dayIdx, weekIdx int, muscle string) ([4]int, bool) {
 	acute := aggregateMuscleSessionFeedback(m, dayIdx, weekIdx, muscle)
-	if acute.pumpCount == 0 && acute.effortCount == 0 {
+	if acute.pumpCount == 0 || acute.effortCount == 0 {
 		return [4]int{2, 2, 2, 2}, false
 	}
-	var recovery muscleFeedbackAggregate
-	if nextDay, nextWeek, ok := nextMuscleSession(m, dayIdx, weekIdx, muscle); ok {
-		recovery = aggregateMuscleSessionFeedback(m, nextDay, nextWeek, muscle)
+	nextDay, nextWeek, ok := nextMuscleSession(m, dayIdx, weekIdx, muscle)
+	if !ok {
+		return [4]int{2, 2, 2, 2}, false
+	}
+	recovery := aggregateMuscleSessionFeedback(m, nextDay, nextWeek, muscle)
+	if recovery.sorenessCount == 0 || recovery.jointCount == 0 {
+		return [4]int{2, 2, 2, 2}, false
 	}
 	return [4]int{
 		acute.pump(),
@@ -978,7 +994,7 @@ func NextMesocycle(prev Mesocycle, settings Settings) Mesocycle {
 			maintenance := pe.Maintenance || settings.IsMaintenanceMuscle(pe.Muscle)
 			if !maintenance && jump > 0 {
 				// Volume progression from biofeedback.
-				if fb := latestFeedback(pe); fb != nil {
+				if fb := latestFeedback(pe); feedbackComplete(fb) {
 					newSets := CalculateSets(pe.Sets, MapBiofeedback(*fb))
 					// Minimal pump + soreness (< 4) should add at least one set next meso.
 					if fb.Pump+fb.Soreness < 4 && newSets <= pe.Sets {

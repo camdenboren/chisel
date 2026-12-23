@@ -5,7 +5,7 @@ import * as React from "react";
 import type { Biofeedback, MesoExercise } from "@/util/types";
 import {
   calculateSets,
-  type MuscleSessionFeedbackParts,
+  type PreviousWorkoutFeedbackContext,
 } from "@/util/progression";
 import { Button } from "@/comp/ui/button";
 import {
@@ -24,7 +24,7 @@ const OPTION_SETS = [
     key: "joint" as const,
     title: "Joint pain",
     help: (muscle: string) =>
-      `How did your joints feel during ${muscle} training?`,
+      `How did your joints feel during your last ${muscle.toLowerCase()} workout?`,
     options: [
       { v: 1, label: "None" },
       { v: 2, label: "Low pain" },
@@ -70,15 +70,22 @@ const OPTION_SETS = [
   },
 ];
 
-function defaultFeedback(
+const EMPTY_FEEDBACK: Biofeedback = {
+  joint: 0,
+  soreness: 0,
+  pump: 0,
+  volume: 0,
+};
+
+function sanitizeFeedback(
+  feedback: Biofeedback,
   showRecovery: boolean,
   showPumpVolume: boolean,
 ): Biofeedback {
   return {
-    joint: 1,
-    soreness: showRecovery ? 2 : 1,
-    pump: showPumpVolume ? 2 : 0,
-    volume: showPumpVolume ? 2 : 0,
+    ...feedback,
+    ...(showRecovery ? {} : { joint: 0, soreness: 0 }),
+    ...(showPumpVolume ? {} : { pump: 0, volume: 0 }),
   };
 }
 
@@ -88,7 +95,7 @@ export function FeedbackDialog({
   exercise,
   sets,
   initial,
-  context,
+  previousContext,
   showRecovery = true,
   showPumpVolume = true,
   onSave,
@@ -98,7 +105,7 @@ export function FeedbackDialog({
   exercise: MesoExercise | null;
   sets: number;
   initial?: Biofeedback;
-  context?: MuscleSessionFeedbackParts;
+  previousContext?: PreviousWorkoutFeedbackContext;
   showRecovery?: boolean;
   showPumpVolume?: boolean;
   onSave: (
@@ -107,44 +114,103 @@ export function FeedbackDialog({
     applySets: boolean,
   ) => void;
 }) {
-  const [feedback, setFeedback] = React.useState<Biofeedback>(() =>
-    defaultFeedback(showRecovery, showPumpVolume),
+  const [feedback, setFeedback] = React.useState<Biofeedback>(EMPTY_FEEDBACK);
+  const [applySets, setApplySets] = React.useState(true);
+  const wasOpen = React.useRef(false);
+  const computeRecommended = React.useCallback(
+    (current: Biofeedback): number | null => {
+      if (!showRecovery || !showPumpVolume || !previousContext) return null;
+      const average = (values: number[]) => {
+        const mean =
+          values.reduce((sum, value) => sum + value, 0) / values.length;
+        return Math.min(4, Math.max(1, Math.round(mean)));
+      };
+      const pumpValues = previousContext.pump;
+      const effortValues = previousContext.effort;
+      const sorenessValues = [...previousContext.soreness];
+      if (current.soreness > 0) sorenessValues.push(current.soreness);
+      const jointValues = [...previousContext.joint];
+      if (current.joint > 0) jointValues.push(current.joint);
+      if (
+        pumpValues.length === 0 ||
+        effortValues.length === 0 ||
+        sorenessValues.length === 0 ||
+        jointValues.length === 0
+      ) {
+        return null;
+      }
+      return calculateSets(previousContext.sets, [
+        average(pumpValues),
+        average(effortValues),
+        average(sorenessValues),
+        average(jointValues),
+      ]);
+    },
+    [previousContext, showRecovery, showPumpVolume],
   );
-  const [applySets, setApplySets] = React.useState(false);
-  const recommended = React.useMemo(() => {
-    if (!showPumpVolume) return sets;
-    const average = (values: number[], fallback = 2) => {
-      if (values.length === 0) return fallback;
-      const mean =
-        values.reduce((sum, value) => sum + value, 0) / values.length;
-      return Math.min(4, Math.max(1, Math.round(mean)));
-    };
-    const pumpValues = [...(context?.acutePump || [])];
-    if (feedback.pump > 0) pumpValues.push(feedback.pump);
-    const effortValues = [...(context?.acuteEffort || [])];
-    const effort = feedback.effort || feedback.volume;
-    if (effort > 0) effortValues.push(effort);
-    return calculateSets(sets, [
-      average(pumpValues),
-      average(effortValues),
-      average(context?.recoverySoreness || []),
-      average(context?.recoveryJoint || []),
-    ]);
-  }, [sets, feedback, showPumpVolume, context]);
+  const recommended = React.useMemo(
+    () => computeRecommended(feedback),
+    [computeRecommended, feedback],
+  );
 
   React.useEffect(() => {
-    if (open) {
-      setFeedback(initial || defaultFeedback(showRecovery, showPumpVolume));
-      setApplySets(false);
+    if (open && !wasOpen.current) {
+      setFeedback(
+        initial
+          ? sanitizeFeedback(initial, showRecovery, showPumpVolume)
+          : EMPTY_FEEDBACK,
+      );
+      setApplySets(true);
     }
+    wasOpen.current = open;
   }, [open, initial, showRecovery, showPumpVolume]);
 
   if (!exercise) return null;
   const muscle = exercise.muscle;
-  const visibleGroups = OPTION_SETS.filter((group) => {
-    if (group.key === "joint" || group.key === "soreness") return showRecovery;
-    return showPumpVolume;
-  });
+  const recoveryGroups = OPTION_SETS.filter(
+    (group) => group.key === "joint" || group.key === "soreness",
+  );
+  const currentGroups = OPTION_SETS.filter(
+    (group) => group.key === "pump" || group.key === "volume",
+  );
+  const renderGroup = (group: (typeof OPTION_SETS)[number]) => (
+    <div key={group.key} className="space-y-2">
+      <div>
+        <div className="text-sm font-medium">{group.title}</div>
+        <div className="text-xs text-muted-foreground">
+          {group.help(muscle)}
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {group.options.map((opt) => {
+          const selected = feedback[group.key] === opt.v;
+          return (
+            <button
+              key={opt.v}
+              type="button"
+              onClick={() => {
+                const next = sanitizeFeedback(
+                  { ...feedback, [group.key]: opt.v },
+                  showRecovery,
+                  showPumpVolume,
+                );
+                setFeedback(next);
+                const nextRecommended = computeRecommended(next);
+                onSave(next, nextRecommended ?? 0, applySets);
+              }}
+              className={`rounded-md border px-3 py-2 text-xs font-medium transition-colors ${
+                selected
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-background hover:bg-accent"
+              }`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -154,94 +220,102 @@ export function FeedbackDialog({
           <DialogDescription>
             {exercise.name} · {sets} {sets === 1 ? "set" : "sets"} this week.{" "}
             {showPumpVolume
-              ? "This drives automatic set progression."
-              : "Record recovery from the previous training week."}
+              ? "Selections save automatically."
+              : "Selections save automatically. Record recovery from the previous training week."}
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-5">
-          {visibleGroups.map((group) => (
-            <div key={group.key} className="space-y-2">
+        <div className="space-y-4">
+          {showRecovery && (
+            <section
+              className="space-y-4 rounded-lg border bg-muted/20 p-3"
+              data-testid="feedback-previous"
+            >
               <div>
-                <div className="text-sm font-medium">{group.title}</div>
-                <div className="text-xs text-muted-foreground">
-                  {group.help(muscle)}
+                <div className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  Previous workout · lagging proxies
                 </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Soreness and joint pain finalize the biofeedback for your last{" "}
+                  {muscle.toLowerCase()} workout. Setting all four indicators
+                  produces a recommendation for that previous workout's future
+                  weeks, never the session you already completed.
+                </p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {group.options.map((opt) => {
-                  const selected = feedback[group.key] === opt.v;
-                  return (
-                    <button
-                      key={opt.v}
-                      type="button"
-                      onClick={() =>
-                        setFeedback((f) => ({ ...f, [group.key]: opt.v }))
+              {recoveryGroups.map(renderGroup)}
+              {recommended !== null && previousContext && (
+                <div
+                  className="space-y-3 rounded-lg border bg-background/60 p-3"
+                  data-testid="previous-set-recommendation"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="text-sm">
+                      <div className="font-medium">
+                        Set progression recommendation
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        Based on the previous {muscle.toLowerCase()} workout's
+                        pump/volume plus the soreness/joint above. Applying only
+                        changes its future weeks, not the completed workout.
+                      </div>
+                    </div>
+                    <Badge
+                      variant={
+                        recommended !== previousContext.sets
+                          ? "default"
+                          : "secondary"
                       }
-                      className={`rounded-md border px-3 py-2 text-xs font-medium transition-colors ${
-                        selected
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border bg-background hover:bg-accent"
-                      }`}
+                      data-testid="recommended-sets"
                     >
-                      {opt.label}
-                    </button>
-                  );
-                })}
+                      {previousContext.sets} → {recommended} sets
+                    </Badge>
+                  </div>
+                  <label className="flex cursor-pointer items-center gap-2 text-sm">
+                    <Checkbox
+                      checked={applySets}
+                      onCheckedChange={(v) => {
+                        const nextApply = !!v;
+                        setApplySets(nextApply);
+                        onSave(
+                          sanitizeFeedback(
+                            feedback,
+                            showRecovery,
+                            showPumpVolume,
+                          ),
+                          recommended ?? 0,
+                          nextApply,
+                        );
+                      }}
+                      data-testid="apply-recommended-sets"
+                    />
+                    Apply recommended set count to previous workout's future
+                    weeks
+                  </label>
+                </div>
+              )}
+            </section>
+          )}
+          {showPumpVolume && (
+            <section
+              className="space-y-4 rounded-lg border bg-muted/20 p-3"
+              data-testid="feedback-current"
+            >
+              <div>
+                <div className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  Current workout · immediate feedback
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Pump and volume describe today's {muscle.toLowerCase()}{" "}
+                  session. They adjust this workout's sets for later weeks,
+                  never the workout you are logging right now.
+                </p>
               </div>
-            </div>
-          ))}
+              {currentGroups.map(renderGroup)}
+            </section>
+          )}
         </div>
-        {showPumpVolume && (
-          <>
-            <div className="flex items-center justify-between rounded-lg border bg-muted/40 p-3">
-              <div className="text-sm">
-                <div className="font-medium">
-                  Set progression recommendation
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  Using the CalculateSets algorithm across this muscle group:
-                  pump / volume from this session, soreness / joint from the
-                  next session training it.
-                </div>
-              </div>
-              <Badge
-                variant={recommended !== sets ? "default" : "secondary"}
-                data-testid="recommended-sets"
-              >
-                {sets} → {recommended} sets
-              </Badge>
-            </div>
-            {recommended !== sets && (
-              <label className="flex cursor-pointer items-center gap-2 text-sm">
-                <Checkbox
-                  checked={applySets}
-                  onCheckedChange={(v) => setApplySets(!!v)}
-                />
-                Apply recommended set count to this exercise
-              </label>
-            )}
-          </>
-        )}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button
-            onClick={() => {
-              const savedFeedback = {
-                ...feedback,
-                ...(showRecovery ? {} : { joint: 1, soreness: 1 }),
-                ...(showPumpVolume ? {} : { pump: 0, volume: 0 }),
-              };
-              onSave(
-                savedFeedback,
-                showPumpVolume ? recommended : 0,
-                showPumpVolume && applySets,
-              );
-              onOpenChange(false);
-            }}
-          >
-            Save feedback
+            Close
           </Button>
         </DialogFooter>
       </DialogContent>
