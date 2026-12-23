@@ -64,12 +64,16 @@ export function BuilderView({
   initialCategory = "Custom",
   initialSex = "All",
   initialDescription = "",
+  initialStartDate,
+  initialDeloadWeightCut,
+  editingMesocycle = false,
   settings,
   library,
   customExercises,
   onBack,
   onSaveTemplate,
   onCreateMesocycle,
+  onUpdateMesocycle,
 }: {
   mode: "mesocycle" | "template";
   title?: string;
@@ -82,12 +86,16 @@ export function BuilderView({
   initialCategory?: string;
   initialSex?: string;
   initialDescription?: string;
+  initialStartDate?: string;
+  initialDeloadWeightCut?: string;
+  editingMesocycle?: boolean;
   settings: Settings;
   library: Exercise[];
   customExercises: Exercise[];
   onBack: () => void;
   onSaveTemplate: (tpl: Partial<Template>) => Promise<void>;
   onCreateMesocycle: (req: CreateMesocycleRequest) => Promise<void>;
+  onUpdateMesocycle?: (req: CreateMesocycleRequest) => Promise<void>;
 }) {
   const [name, setName] = React.useState(initialName);
   const [days, setDays] = React.useState<DraftDay[]>(
@@ -112,10 +120,10 @@ export function BuilderView({
   const [units, setUnits] = React.useState(initialUnits);
   const [goal, setGoal] = React.useState(initialGoal);
   const [startDate, setStartDate] = React.useState(() =>
-    toDateInputValue(new Date().toISOString()),
+    toDateInputValue(initialStartDate || new Date().toISOString()),
   );
   const [deloadWeightCut, setDeloadWeightCut] = React.useState(
-    settings.deloadWeightCut || "none",
+    initialDeloadWeightCut || settings.deloadWeightCut || "none",
   );
   const [tplCategory, setTplCategory] = React.useState(initialCategory);
   const [tplSex, setTplSex] = React.useState(initialSex);
@@ -254,7 +262,7 @@ export function BuilderView({
     setBusy(true);
     setError("");
     try {
-      await onCreateMesocycle({
+      const req: CreateMesocycleRequest = {
         name: name.trim() || "Untitled mesocycle",
         goal,
         units,
@@ -265,10 +273,21 @@ export function BuilderView({
         interJumpPercent: settings.interJumpPercents[goal] ?? 0,
         deloadWeightCut,
         days,
-      });
+      };
+      if (editingMesocycle && onUpdateMesocycle) {
+        await onUpdateMesocycle(req);
+      } else {
+        await onCreateMesocycle(req);
+      }
       setShowCreate(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to create mesocycle");
+      setError(
+        e instanceof Error
+          ? e.message
+          : editingMesocycle
+            ? "Failed to update mesocycle"
+            : "Failed to create mesocycle",
+      );
     } finally {
       setBusy(false);
     }
@@ -342,7 +361,7 @@ export function BuilderView({
               onClick={() => setShowCreate(true)}
               data-testid="create-mesocycle-open"
             >
-              Create mesocycle
+              {editingMesocycle ? "Save changes" : "Create mesocycle"}
             </Button>
           ) : (
             <Button
@@ -712,7 +731,9 @@ export function BuilderView({
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="text-2xl">
-              Create your mesocycle
+              {editingMesocycle
+                ? "Update your mesocycle"
+                : "Create your mesocycle"}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
@@ -833,7 +854,13 @@ export function BuilderView({
               disabled={busy}
               data-testid="create-mesocycle-submit"
             >
-              {busy ? "Creating…" : "Create"}
+              {busy
+                ? editingMesocycle
+                  ? "Saving…"
+                  : "Creating…"
+                : editingMesocycle
+                  ? "Save changes"
+                  : "Create"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -17,8 +17,16 @@ import {
   targetRIR,
   targetReps,
   targetWeight,
+  updateMesocycleFromDraft,
 } from "../src/util/progression.ts";
-import type { Mesocycle, MesoExercise, Settings } from "../src/util/types.ts";
+import { mesocycleToDraftDays } from "../src/util/templates.ts";
+import type {
+  CreateMesocycleRequest,
+  Mesocycle,
+  MesoExercise,
+  Settings,
+  State,
+} from "../src/util/types.ts";
 
 const fixture = JSON.parse(
   readFileSync(
@@ -249,4 +257,55 @@ test("reset helpers clear set logs, feedback, and mesocycle progress", () => {
       }
     }
   }
+});
+
+test("builder drafts update existing mesocycles while preserving logs and feedback", () => {
+  const m = structuredClone(fixture.hydrate.mesocycle) as Mesocycle;
+  const settings = normalizeSettings(fixture.hydrate.settings as Settings);
+  hydrateTargets(m, settings);
+  const ex = m.days[0].exercises[0];
+  const logged = ex.weeks[0].sets[0];
+  logged.done = true;
+  logged.weight = logged.targetWeight + 25;
+  logged.reps = logged.targetReps - 1;
+  ex.weeks[0].feedback = { joint: 2, soreness: 3, pump: 2, volume: 2 };
+
+  const days = mesocycleToDraftDays(m);
+  days[0].muscleGroups[0].base10rm = 500;
+  days[0].muscleGroups[0].weightIncrement = 2.5;
+  days[0].muscleGroups[0].sets = 3;
+  const req: CreateMesocycleRequest = {
+    name: "Edited Meso",
+    goal: m.goal,
+    units: m.units,
+    weeks: m.weeks,
+    startedAt: m.startedAt,
+    sourceTemplate: m.sourceTemplate,
+    deloadWeightCut: m.deloadWeightCut,
+    days,
+  };
+  const state: State = {
+    schemaVersion: 1,
+    revision: 0,
+    customExercises: [],
+    templates: [],
+    mesocycles: [m],
+    settings,
+  };
+  const updated = updateMesocycleFromDraft(m, req, state, []);
+  const updatedEx = updated.days[0].exercises[0];
+
+  assert.equal(updated.name, "Edited Meso");
+  assert.equal(updatedEx.base10rm, 500);
+  assert.equal(updatedEx.weightIncrement, 2.5);
+  assert.equal(updatedEx.sets, 3);
+  assert.ok(updatedEx.weeks.every((week) => week.sets.length === 3));
+  assert.equal(updatedEx.weeks[0].sets[0].weight, logged.weight);
+  assert.equal(updatedEx.weeks[0].sets[0].reps, logged.reps);
+  assert.equal(updatedEx.weeks[0].sets[0].done, true);
+  assert.deepEqual(updatedEx.weeks[0].feedback, ex.weeks[0].feedback);
+  assert.equal(
+    updatedEx.weeks[0].sets[1].weight,
+    updatedEx.weeks[0].sets[1].targetWeight,
+  );
 });
