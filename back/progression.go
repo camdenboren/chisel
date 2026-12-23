@@ -380,7 +380,19 @@ func TargetRIR(ex MesoExercise, week, weeks int, settings Settings) int {
 	return r.Start + int(math.Round(delta))
 }
 
-func TargetReps(ex MesoExercise, week, weeks int, settings Settings) int {
+func weeklyTargetWeightJumpPercent(ex MesoExercise, week, weeks int, settings Settings, intraJumpPercent float64) float64 {
+	if week <= 1 {
+		return 0
+	}
+	prevWeight := TargetWeight(ex, week-1, weeks, settings, intraJumpPercent)
+	curWeight := TargetWeight(ex, week, weeks, settings, intraJumpPercent)
+	if prevWeight <= 0 || curWeight <= prevWeight {
+		return 0
+	}
+	return (curWeight - prevWeight) / prevWeight * 100
+}
+
+func TargetReps(ex MesoExercise, week, weeks int, settings Settings, intraJumpPercent float64) int {
 	start, end := ex.RepStart, ex.RepEnd
 	if start <= 0 {
 		start = 12
@@ -395,9 +407,24 @@ func TargetReps(ex MesoExercise, week, weeks int, settings Settings) int {
 	if ex.Maintenance || settings.IsMaintenanceMuscle(ex.Muscle) || tw <= 1 || end == start {
 		return start
 	}
-	t := float64(week-1) / float64(tw-1)
-	// ceil gives clean 6,7,8,9 and 13,14,15,15 progressions
-	return start + int(math.Ceil(float64(end-start)*t))
+	maxJump := settings.AddRepMaxJumpPercent
+	if maxJump <= 0 || maxJump > 100 {
+		maxJump = 2.5
+	}
+	maxWeek := min(week, tw)
+	reps := start
+	prevPlanned := start
+	for w := 2; w <= maxWeek; w++ {
+		t := float64(w-1) / float64(tw-1)
+		// ceil gives clean 6,7,8,9 and 13,14,15,15 progressions
+		planned := start + int(math.Ceil(float64(end-start)*t))
+		step := planned - prevPlanned
+		prevPlanned = planned
+		if step > 0 && weeklyTargetWeightJumpPercent(ex, w, weeks, settings, intraJumpPercent) <= maxJump {
+			reps += step
+		}
+	}
+	return reps
 }
 
 func effectiveSetReps(week *ExerciseWeek, setIndex, drop, fallbackFirst int) int {
@@ -525,14 +552,14 @@ func HydrateTargets(m *Mesocycle, settings Settings) {
 				var prevWeek *ExerciseWeek
 				prevFirstReps := 0
 				if wi > 0 {
-					plannedPrevFirst = TargetReps(*ex, wi, m.Weeks, settings)
-					plannedCurFirst = TargetReps(*ex, wi+1, m.Weeks, settings)
+					plannedPrevFirst = TargetReps(*ex, wi, m.Weeks, settings, m.IntraJumpPercent)
+					plannedCurFirst = TargetReps(*ex, wi+1, m.Weeks, settings, m.IntraJumpPercent)
 					prevWeek = &ex.Weeks[wi-1]
 					prevFirstReps = effectiveSetReps(prevWeek, 0, repDrop, plannedPrevFirst)
 				}
 				plannedFirstWeek := 0
 				if wi == 0 || deload {
-					plannedFirstWeek = TargetReps(*ex, 1, m.Weeks, settings)
+					plannedFirstWeek = TargetReps(*ex, 1, m.Weeks, settings, m.IntraJumpPercent)
 				}
 				firstSetTarget := 0
 				if wi == 0 {
