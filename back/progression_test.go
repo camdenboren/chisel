@@ -484,3 +484,90 @@ func TestCreateMesocycleStartDate(t *testing.T) {
 		t.Fatalf("startedAt = %q, want provided start date", m.StartedAt)
 	}
 }
+
+func TestRecommendedSetsUseMuscleGroupFeedback(t *testing.T) {
+	state := DefaultState()
+	m := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name:  "Muscle group feedback",
+		Weeks: 4,
+		Days: []DraftDay{
+			{Name: "Monday", MuscleGroups: []DraftMuscleGroup{
+				{Muscle: "Chest", ExerciseID: "flat-barbell-bench-press", Sets: 2},
+			}},
+			{Name: "Thursday", MuscleGroups: []DraftMuscleGroup{
+				{Muscle: "Chest", ExerciseID: "cable-flye", Sets: 2},
+			}},
+		},
+	}, state)
+	bench := &m.Days[0].Exercises[0]
+	fly := &m.Days[1].Exercises[0]
+
+	// Workout A (Monday) week 1: low pump/volume. The soreness/joint logged here
+	// describes recovery from before the mesocycle, so it must not affect A itself.
+	bench.Weeks[0].Feedback = &Biofeedback{Pump: 1, Volume: 1, Soreness: 4, Joint: 4}
+	HydrateTargets(&m, state.Settings)
+	if got := bench.Weeks[0].RecommendedSets; got != 3 {
+		t.Fatalf("A week 1 should ignore its own delayed soreness/joint, recommendedSets = %d, want 3", got)
+	}
+
+	// Workout B (Thursday) week 1 reports delayed soreness/joint from workout A.
+	// That recovery feedback must lower workout A's next set recommendation.
+	fly.Weeks[0].Feedback = &Biofeedback{Pump: 2, Volume: 2, Soreness: 4, Joint: 4}
+	HydrateTargets(&m, state.Settings)
+	if got := bench.Weeks[0].RecommendedSets; got != 1 {
+		t.Fatalf("A week 1 recommendedSets from A pump/volume + B soreness/joint = %d, want 1", got)
+	}
+	if got := fly.Weeks[0].RecommendedSets; got != 3 {
+		t.Fatalf("B week 1 recommendedSets from B pump/volume only = %d, want 3", got)
+	}
+}
+
+func TestMuscleGroupFeedbackAveragesAndFindsNextSession(t *testing.T) {
+	state := DefaultState()
+	m := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name:  "Muscle group aggregation",
+		Weeks: 4,
+		Days: []DraftDay{
+			{Name: "Monday", MuscleGroups: []DraftMuscleGroup{
+				{Muscle: "Chest", ExerciseID: "flat-barbell-bench-press", Sets: 2},
+				{Muscle: "Chest", ExerciseID: "cable-flye", Sets: 2},
+			}},
+			{Name: "Thursday", MuscleGroups: []DraftMuscleGroup{
+				{Muscle: "Chest", ExerciseID: "machine-fly", Sets: 2},
+			}},
+		},
+	}, state)
+	bench := &m.Days[0].Exercises[0]
+	fly := &m.Days[0].Exercises[1]
+	nextFly := &m.Days[1].Exercises[0]
+	bench.Weeks[0].Feedback = &Biofeedback{Pump: 1, Volume: 1}
+	fly.Weeks[0].Feedback = &Biofeedback{Pump: 3, Volume: 4}
+	nextFly.Weeks[0].Feedback = &Biofeedback{Soreness: 4, Joint: 3}
+
+	// Secondary muscles must not be used as proxies: a Triceps-primary exercise
+	// with Chest secondary does not contribute to the Chest muscle group.
+	closeGrip := MesoExercise{
+		Muscle:           "Triceps",
+		SecondaryMuscles: []string{"Chest"},
+	}
+	if !exerciseTargetsMuscle(closeGrip, "Triceps") {
+		t.Fatalf("close grip bench should target Triceps as primary")
+	}
+	if exerciseTargetsMuscle(closeGrip, "Chest") {
+		t.Fatalf("close grip bench must not target Chest as a proxy")
+	}
+
+	fb, ok := MuscleFeedbackForSession(&m, 0, 0, "Chest")
+	if !ok {
+		t.Fatalf("expected aggregated feedback")
+	}
+	if fb != [4]int{2, 3, 4, 3} {
+		t.Fatalf("aggregated feedback = %v, want [2 3 4 3]", fb)
+	}
+
+	// Thursday week 1 only has recovery feedback, so it has no acute feedback of
+	// its own and must not produce a recommendation.
+	if _, ok = MuscleFeedbackForSession(&m, 1, 0, "Chest"); ok {
+		t.Fatalf("recovery-only feedback should not count as acute session feedback")
+	}
+}

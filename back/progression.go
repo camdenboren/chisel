@@ -134,6 +134,157 @@ func MapBiofeedback(f Biofeedback) [4]int {
 	}
 }
 
+func exerciseTargetsMuscle(ex MesoExercise, muscle string) bool {
+	muscle = strings.TrimSpace(muscle)
+	if muscle == "" {
+		return false
+	}
+	return strings.EqualFold(strings.TrimSpace(ex.Muscle), muscle)
+}
+
+type muscleFeedbackAggregate struct {
+	pumpSum, effortSum, sorenessSum, jointSum         float64
+	pumpCount, effortCount, sorenessCount, jointCount int
+}
+
+func (a *muscleFeedbackAggregate) addFeedback(fb *Biofeedback) {
+	if fb == nil {
+		return
+	}
+	if fb.Pump > 0 {
+		a.pumpSum += float64(clamp(fb.Pump, 1, 4))
+		a.pumpCount++
+	}
+	effort := fb.Effort
+	if effort <= 0 {
+		effort = fb.Volume
+	}
+	if effort > 0 {
+		a.effortSum += float64(clamp(effort, 1, 4))
+		a.effortCount++
+	}
+	if fb.Soreness > 0 {
+		a.sorenessSum += float64(clamp(fb.Soreness, 1, 4))
+		a.sorenessCount++
+	}
+	if fb.Joint > 0 {
+		a.jointSum += float64(clamp(fb.Joint, 1, 4))
+		a.jointCount++
+	}
+}
+
+func (a muscleFeedbackAggregate) value(sum float64, count, fallback int) int {
+	if count == 0 {
+		return clamp(fallback, 1, 4)
+	}
+	return clamp(int(math.Round(sum/float64(count))), 1, 4)
+}
+
+func (a muscleFeedbackAggregate) pump() int     { return a.value(a.pumpSum, a.pumpCount, 2) }
+func (a muscleFeedbackAggregate) effort() int   { return a.value(a.effortSum, a.effortCount, 2) }
+func (a muscleFeedbackAggregate) soreness() int { return a.value(a.sorenessSum, a.sorenessCount, 2) }
+func (a muscleFeedbackAggregate) joint() int    { return a.value(a.jointSum, a.jointCount, 2) }
+
+func mesocycleWeekCount(m *Mesocycle) int {
+	if m == nil {
+		return 0
+	}
+	if m.Weeks > 0 {
+		return m.Weeks
+	}
+	weeks := 0
+	for _, day := range m.Days {
+		for _, ex := range day.Exercises {
+			if len(ex.Weeks) > weeks {
+				weeks = len(ex.Weeks)
+			}
+		}
+	}
+	return weeks
+}
+
+// aggregateMuscleSessionFeedback averages the feedback logged by every exercise
+// in one workout day/week that targets muscle.
+func aggregateMuscleSessionFeedback(m *Mesocycle, dayIdx, weekIdx int, muscle string) muscleFeedbackAggregate {
+	var agg muscleFeedbackAggregate
+	if m == nil || dayIdx < 0 || dayIdx >= len(m.Days) || weekIdx < 0 {
+		return agg
+	}
+	day := m.Days[dayIdx]
+	for i := range day.Exercises {
+		ex := &day.Exercises[i]
+		if !exerciseTargetsMuscle(*ex, muscle) {
+			continue
+		}
+		if weekIdx >= len(ex.Weeks) {
+			continue
+		}
+		agg.addFeedback(ex.Weeks[weekIdx].Feedback)
+	}
+	return agg
+}
+
+func dayTargetsMuscle(m *Mesocycle, dayIdx, weekIdx int, muscle string) bool {
+	if m == nil || dayIdx < 0 || dayIdx >= len(m.Days) {
+		return false
+	}
+	for i := range m.Days[dayIdx].Exercises {
+		ex := &m.Days[dayIdx].Exercises[i]
+		if !exerciseTargetsMuscle(*ex, muscle) {
+			continue
+		}
+		if weekIdx < len(ex.Weeks) {
+			return true
+		}
+	}
+	return false
+}
+
+// nextMuscleSession finds the next chronologically later workout day/week that
+// targets muscle, which is where soreness/joint feedback for the current
+// session is reported.
+func nextMuscleSession(m *Mesocycle, dayIdx, weekIdx int, muscle string) (int, int, bool) {
+	dayCount := len(m.Days)
+	weekCount := mesocycleWeekCount(m)
+	if dayCount == 0 || weekCount == 0 || weekIdx < 0 || dayIdx < 0 || dayIdx >= dayCount {
+		return 0, 0, false
+	}
+	start := weekIdx*dayCount + dayIdx
+	total := weekCount * dayCount
+	for session := start + 1; session < total; session++ {
+		w := session / dayCount
+		d := session % dayCount
+		if dayTargetsMuscle(m, d, w, muscle) {
+			return d, w, true
+		}
+	}
+	return 0, 0, false
+}
+
+// MuscleFeedbackForSession composes the 4-point CalculateSets feedback for the
+// session at dayIdx/weekIdx for one muscle group:
+//   - pump and effort/volume come from this session's exercises targeting the muscle
+//   - soreness and joint pain come from the next session targeting that muscle,
+//     where recovery from this session is reported
+//
+// Missing feedback dimensions fall back to 2 (neutral).
+func MuscleFeedbackForSession(m *Mesocycle, dayIdx, weekIdx int, muscle string) ([4]int, bool) {
+	acute := aggregateMuscleSessionFeedback(m, dayIdx, weekIdx, muscle)
+	if acute.pumpCount == 0 && acute.effortCount == 0 {
+		return [4]int{2, 2, 2, 2}, false
+	}
+	var recovery muscleFeedbackAggregate
+	if nextDay, nextWeek, ok := nextMuscleSession(m, dayIdx, weekIdx, muscle); ok {
+		recovery = aggregateMuscleSessionFeedback(m, nextDay, nextWeek, muscle)
+	}
+	return [4]int{
+		acute.pump(),
+		acute.effort(),
+		recovery.soreness(),
+		recovery.joint(),
+	}, true
+}
+
 // InferIntensity infers absolute intensity from the starting rep count
 // instead of asking the user to pick Light/Moderate/Heavy.
 func InferIntensity(ex MesoExercise, weeks int, intraJumpPercent float64) (label string, baseMultiplier float64, weeklyIncrement float64) {
@@ -401,8 +552,26 @@ func HydrateTargets(m *Mesocycle, settings Settings) {
 						week1Reps = firstSetTarget
 					}
 				}
-				if week.Feedback != nil && !deload {
-					week.RecommendedSets = CalculateSets(ex.Sets, MapBiofeedback(*week.Feedback))
+			}
+		}
+	}
+
+	// Set recommendations are muscle-group based: acute pump/effort comes from
+	// this session, delayed soreness/joint from the next session that trains the
+	// same muscle group.
+	for di := range m.Days {
+		for ei := range m.Days[di].Exercises {
+			ex := &m.Days[di].Exercises[ei]
+			for wi := range ex.Weeks {
+				week := &ex.Weeks[wi]
+				if isDeloadWeek(m.Weeks, week.Week) {
+					week.RecommendedSets = 0
+					continue
+				}
+				if fb, ok := MuscleFeedbackForSession(m, di, wi, ex.Muscle); ok {
+					week.RecommendedSets = CalculateSets(ex.Sets, fb)
+				} else {
+					week.RecommendedSets = 0
 				}
 			}
 		}

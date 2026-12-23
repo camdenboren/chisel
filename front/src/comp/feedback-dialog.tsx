@@ -3,7 +3,10 @@
 
 import * as React from "react";
 import type { Biofeedback, MesoExercise } from "@/util/types";
-import { calculateSets } from "@/util/progression";
+import {
+  calculateSets,
+  type MuscleSessionFeedbackParts,
+} from "@/util/progression";
 import { Button } from "@/comp/ui/button";
 import {
   Dialog,
@@ -50,6 +53,7 @@ const OPTION_SETS = [
       { v: 1, label: "Low pump" },
       { v: 2, label: "Moderate pump" },
       { v: 3, label: "Amazing pump" },
+      { v: 4, label: "Too much pump" },
     ],
   },
   {
@@ -84,6 +88,7 @@ export function FeedbackDialog({
   exercise,
   sets,
   initial,
+  context,
   showRecovery = true,
   showPumpVolume = true,
   onSave,
@@ -93,6 +98,7 @@ export function FeedbackDialog({
   exercise: MesoExercise | null;
   sets: number;
   initial?: Biofeedback;
+  context?: MuscleSessionFeedbackParts;
   showRecovery?: boolean;
   showPumpVolume?: boolean;
   onSave: (
@@ -107,16 +113,24 @@ export function FeedbackDialog({
   const [applySets, setApplySets] = React.useState(false);
   const recommended = React.useMemo(() => {
     if (!showPumpVolume) return sets;
-    const effective = showRecovery
-      ? feedback
-      : { ...feedback, joint: 1, soreness: 1 };
+    const average = (values: number[], fallback = 2) => {
+      if (values.length === 0) return fallback;
+      const mean =
+        values.reduce((sum, value) => sum + value, 0) / values.length;
+      return Math.min(4, Math.max(1, Math.round(mean)));
+    };
+    const pumpValues = [...(context?.acutePump || [])];
+    if (feedback.pump > 0) pumpValues.push(feedback.pump);
+    const effortValues = [...(context?.acuteEffort || [])];
+    const effort = feedback.effort || feedback.volume;
+    if (effort > 0) effortValues.push(effort);
     return calculateSets(sets, [
-      effective.pump,
-      effective.effort || effective.volume,
-      effective.soreness,
-      effective.joint,
+      average(pumpValues),
+      average(effortValues),
+      average(context?.recoverySoreness || []),
+      average(context?.recoveryJoint || []),
     ]);
-  }, [sets, feedback, showRecovery, showPumpVolume]);
+  }, [sets, feedback, showPumpVolume, context]);
 
   React.useEffect(() => {
     if (open) {
@@ -185,8 +199,9 @@ export function FeedbackDialog({
                   Set progression recommendation
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  Using the CalculateSets algorithm (pump / volume
-                  {showRecovery ? " / soreness / joint" : ""}).
+                  Using the CalculateSets algorithm across this muscle group:
+                  pump / volume from this session, soreness / joint from the
+                  next session training it.
                 </div>
               </div>
               <Badge

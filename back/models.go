@@ -133,7 +133,7 @@ type SetLog struct {
 type Biofeedback struct {
 	Joint    int `json:"joint"`            // 1 none, 2 low, 3 moderate, 4 a lot
 	Soreness int `json:"soreness"`         // 1 never, 2 healed a while ago, 3 healed just in time, 4 still sore
-	Pump     int `json:"pump"`             // 1 low, 2 moderate, 3 amazing
+	Pump     int `json:"pump"`             // 1 low, 2 moderate, 3 amazing, 4 too much
 	Volume   int `json:"volume"`           // 1 not enough, 2 just right, 3 pushed limit, 4 too much
 	Effort   int `json:"effort,omitempty"` // optional explicit effort 1-4
 }
