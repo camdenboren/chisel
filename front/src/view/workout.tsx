@@ -259,6 +259,26 @@ export function WorkoutView({
     );
   }
 
+  function updateStartReps(ei: number, value: number) {
+    const repStart = Math.max(1, Math.round(value));
+    updateExercise(ei, (ex) => {
+      const oldStart = Math.max(1, ex.repStart || 12);
+      const oldEnd = Math.max(oldStart, ex.repEnd || oldStart + 3);
+      const rangeWidth = Math.max(0, oldEnd - oldStart);
+      ex.repStart = repStart;
+      ex.repEnd = repStart + rangeWidth;
+      // Reset auto-managed set targets so the new intensity band reprices
+      // weights and re-drops reps for the latter sets in this exercise.
+      for (const week of ex.weeks) {
+        for (const set of week.sets) {
+          if (set.done) continue;
+          set.weight = 0;
+          set.reps = 0;
+        }
+      }
+    });
+  }
+
   function adjustExerciseSets(ei: number, newCount: number) {
     const count = Math.max(1, Math.min(12, newCount));
     const current = day?.exercises[ei]
@@ -743,6 +763,20 @@ export function WorkoutView({
                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     <span className="uppercase">{ex.equipment}</span>
                     <span>·</span>
+                    <label className="inline-flex items-center gap-1">
+                      <span>Start reps</span>
+                      <NumberInput
+                        min={1}
+                        max={100}
+                        step={1}
+                        value={ex.repStart || 12}
+                        onChange={(value) => updateStartReps(ei, value)}
+                        className="h-6 w-14 px-1 text-center text-xs"
+                        aria-label={`${ex.name} start reps`}
+                        data-testid="workout-rep-start"
+                      />
+                    </label>
+                    <span>·</span>
                     <span>
                       {ex.intensityLabel || "Auto"} intensity (
                       {Math.round((ex.intensityMultiplier || 0) * 100)}% 10RM)
@@ -934,7 +968,13 @@ export function WorkoutView({
                       <NumberInput
                         min={0}
                         value={set.reps}
-                        onChange={(value) => updateSet(ei, si, { reps: value })}
+                        onChange={(value) => {
+                          if (weekIdx === 0 && si === 0) {
+                            updateStartReps(ei, value);
+                            return;
+                          }
+                          updateSet(ei, si, { reps: value });
+                        }}
                         className="h-9 pr-10 text-center"
                         aria-label={`${ex.name} set ${si + 1} reps`}
                         data-testid="reps-input"
