@@ -1,9 +1,0 @@
-{
-  "name": "chisel-cypress-runner",
-  "private": true,
-  "version": "1.0.0",
-  "dependencies": {
-    "cypress": "16.3.0",
-    "typescript": "7.1.2"
-  }
-}

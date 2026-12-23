@@ -9,8 +9,6 @@ on:
     paths:
       - front/package.json
       - front/package-lock.json
-      - nix/tests/cypress/package.json
-      - nix/tests/cypress/package-lock.json
       - back/go.mod
       - back/go.sum
       - flake.lock

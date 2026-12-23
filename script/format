@@ -40,7 +40,7 @@ if [ -x front/node_modules/.bin/oxfmt ]; then
 	(cd front && ./node_modules/.bin/oxfmt --write .)
 	./front/node_modules/.bin/oxfmt --config front/.oxfmtrc.json --write \
 		README.md back/README.md .github/dependabot.yaml .github/workflows/*.yaml \
-		docker/docker-compose.yaml nix/tests/cypress/package.json \
+		docker/docker-compose.yaml \
 		script/tsconfig.json script/update-hashes.ts
 else
 	echo "warning: oxfmt not found (run npm install in front/)" >&2

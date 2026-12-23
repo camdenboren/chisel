@@ -7,4 +7,3 @@ back/pb_data/
 /dist/
 back/web/dist/*
 !back/web/dist/.gitkeep
-nix/tests/cypress/node_modules/

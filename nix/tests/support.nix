@@ -5,14 +5,15 @@
 
 let
   browser = pkgs.lib.getExe pkgs.ungoogled-chromium;
+  front = (import ../package.nix { inherit pkgs; }).front;
 
   cypressCli = pkgs.buildNpmPackage {
     pname = "chisel-cypress-runner";
     version = "1.0.0";
-    src = ./cypress;
+    src = ../../front;
 
     env.CYPRESS_INSTALL_BINARY = 0;
-    npmDepsHash = "sha256-EIvK0wYQH2eFfVr/2gMR6roFYuClEmSWkaR41mxVQ78=";
+    npmDeps = front.npmDeps;
     dontNpmBuild = true;
 
     installPhase = ''
@@ -21,15 +22,16 @@ let
       runner="$out/lib/node_modules/chisel-cypress-runner"
       mkdir -p "$runner/cypress"
       cp -r node_modules "$runner/"
-      cp ${./cypress/package.json} "$runner/package.json"
-      cp ${./cypress/package-lock.json} "$runner/package-lock.json"
-      cp -r ${../../front/cypress/e2e} "$runner/cypress/e2e"
-      cp -r ${../../front/cypress/fixtures} "$runner/cypress/fixtures"
-      cp -r ${../../front/cypress/support} "$runner/cypress/support"
-      cp ${../../front/cypress.config.ts} "$runner/cypress.config.ts"
-      cp ${../../front/tsconfig.json} "$runner/tsconfig.json"
-      cp ${../../front/tsconfig.app.json} "$runner/tsconfig.app.json"
-      cp ${../../front/tsconfig.node.json} "$runner/tsconfig.node.json"
+      cp package.json "$runner/package.json"
+      cp package-lock.json "$runner/package-lock.json"
+      cp -r cypress/e2e "$runner/cypress/e2e"
+      cp -r cypress/fixtures "$runner/cypress/fixtures"
+      cp -r cypress/support "$runner/cypress/support"
+      cp cypress.config.ts "$runner/cypress.config.ts"
+      cp -r src "$runner/src"
+      cp tsconfig.json "$runner/tsconfig.json"
+      cp tsconfig.app.json "$runner/tsconfig.app.json"
+      cp tsconfig.node.json "$runner/tsconfig.node.json"
 
       runHook postInstall
     '';
@@ -59,6 +61,7 @@ let
       cp -r "$runner/cypress" "$test_project/cypress"
       cp "$runner/cypress.config.ts" "$test_project/cypress.config.ts"
       cp "$runner"/tsconfig*.json "$test_project/"
+      cp -r "$runner/src" "$test_project/src"
       chmod -R u+w "$test_project"
       ln -s "$runner/node_modules" "$test_project/node_modules"
 

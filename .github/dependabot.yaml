@@ -49,12 +49,6 @@ updates:
       - "*"
     multi-ecosystem-group: typescript
 
-  - package-ecosystem: npm
-    directory: /nix/tests/cypress
-    patterns:
-      - "*"
-    multi-ecosystem-group: typescript
-
   - package-ecosystem: docker
     directory: /docker
     schedule:
