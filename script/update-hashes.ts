@@ -54,22 +54,11 @@ function updateHashes(attr: string) {
         writeFileSync(file, next);
         console.log(`updated frontend npmDepsHash -> ${hash}`);
         didUpdate = true;
-      } else if (drv.includes("cypress-runner")) {
-        const file = join(root, "nix/tests/support.nix");
-        const next = readFileSync(file, "utf8").replace(
-          /npmDepsHash = "sha256-[^"]+"/,
-          `npmDepsHash = "${hash}"`,
-        );
-        writeFileSync(file, next);
-        console.log(`updated cypress runner npmDepsHash -> ${hash}`);
-        didUpdate = true;
       }
     }
     if (!didUpdate && output.includes("npmDepsHash is out of date")) {
       const fake = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
-      const file = output.includes("cypress-runner")
-        ? join(root, "nix/tests/support.nix")
-        : join(root, "nix/package.nix");
+      const file = join(root, "nix/package.nix");
       const current = readFileSync(file, "utf8");
       const next = current.replace(
         /npmDepsHash = "sha256-[^"]+"/g,
