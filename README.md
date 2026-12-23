@@ -79,7 +79,7 @@ Implementation notes: [front/README.md](./front/README.md) and [back/README.md](
 - Go unit tests: `cd back && go test ./...`
 - Frontend lint/format: `cd front && npm run lint` / `npm run format`
 - Cypress e2e: `./script/e2e`
-- NixOS tests: `nix build .#checks.x86_64-linux.{nixosModule,nixosCypress}`
+- NixOS tests: `nix build .#checks.x86_64-linux.{nixosModule,nixosNginx,nixosCypress}`
 
 GitHub Actions uses `build.yaml` for app/package/Docker builds, unit tests, and the Nix devShell check, and `test.yaml` for vanilla Cypress and NixOS module/Cypress VM tests. Cachix caches Nix builds; Docker builds and smoke-tests the image. Dependabot runs quarterly per toolchain (flake inputs, TypeScript/npm, Go modules, GitHub Actions, Docker); `dependabot-hashes.yaml` refreshes Nix hashes when lockfiles change.
 
@@ -154,9 +154,17 @@ inputs.chisel.inputs.nixpkgs.follows = "nixpkgs";
 imports = [ inputs.chisel.nixosModules.default ];
 services.chisel = {
   enable = true;
-  host = "0.0.0.0";
+  host = "127.0.0.1";
   port = 8090;
-  openFirewall = true;
+
+  domain = "chisel.home.local";
+  nginx = {
+    enable = true;
+    virtualHost = {
+      forceSSL = true;
+      enableACME = true;
+    };
+  };
 };
 ```
 
@@ -167,6 +175,13 @@ so you can create a PocketBase admin for `/_/` with:
 ```bash
 sudo -u chisel chisel superuser upsert admin@example.com 'a-strong-password'
 ```
+
+With `nginx.enable`, the generated virtual host proxies all paths to the backend,
+covering both the standard app login (`/` and `/api/app/auth/*`) and the
+PocketBase superuser dashboard (`/_/` and `/api/collections/_superusers/*`). The
+service also trusts nginx's `X-Real-IP`/`X-Forwarded-For` headers so both login
+flows rate-limit and log by real client IP. The vhost keeps `host` bound to
+loopback by default so clients cannot bypass nginx and spoof those headers.
 
 ## Backup & restore
 

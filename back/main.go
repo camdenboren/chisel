@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/pocketbase/pocketbase"
@@ -88,6 +89,35 @@ func defaultDataDir() string {
 	return "pb_data"
 }
 
+// configureTrustedProxy lets reverse-proxy deployments restore real client IPs
+// for the app auth limiter and PocketBase's superuser admin rate limits/audit
+// logs. It is opt-in because trusting headers without a proxy is spoofable.
+func configureTrustedProxy(app core.App) error {
+	raw := strings.TrimSpace(os.Getenv("CHISEL_TRUSTED_PROXY_HEADERS"))
+	if raw == "" {
+		return nil
+	}
+
+	headers := make([]string, 0)
+	for _, header := range strings.Split(raw, ",") {
+		header = strings.TrimSpace(header)
+		if header != "" {
+			headers = append(headers, header)
+		}
+	}
+	if len(headers) == 0 {
+		return nil
+	}
+
+	settings := app.Settings()
+	if slices.Equal(settings.TrustedProxy.Headers, headers) && !settings.TrustedProxy.UseLeftmostIP {
+		return nil
+	}
+	settings.TrustedProxy.Headers = headers
+	settings.TrustedProxy.UseLeftmostIP = false
+	return app.Save(settings)
+}
+
 func main() {
 	app := pocketbase.NewWithConfig(pocketbase.Config{
 		DefaultDev:     osutils.IsProbablyGoRun(),
@@ -98,7 +128,10 @@ func main() {
 		if err := e.Next(); err != nil {
 			return err
 		}
-		return ensureCollections(e.App)
+		if err := ensureCollections(e.App); err != nil {
+			return err
+		}
+		return configureTrustedProxy(e.App)
 	})
 
 	registerAuthRoutes(app)
