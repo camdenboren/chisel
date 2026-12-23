@@ -327,7 +327,7 @@ func TestRepsAutoregulateFromPreviousWeek(t *testing.T) {
 	HydrateTargets(&m, state.Settings)
 	wantTargets := []int{6, 11, 12, 13, 5}
 	wantReps := []int{10, 11, 12, 13, 5}
-	wantSecondTargets := []int{5, 6, 7, 8, 4}
+	wantSecondTargets := []int{5, 6, 7, 8, 2}
 	for wi := range wantTargets {
 		if got := ex.Weeks[wi].Sets[0].TargetReps; got != wantTargets[wi] {
 			t.Fatalf("week %d target reps = %d, want %d", wi+1, got, wantTargets[wi])
@@ -379,6 +379,30 @@ func TestPerSetRepTargets(t *testing.T) {
 	}
 }
 
+func TestIgnoreForProgressionKeepsFuturePlanned(t *testing.T) {
+	state := DefaultState()
+	m := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name:  "Current Set Only",
+		Weeks: 5,
+		Days: []DraftDay{{
+			Name: "Monday",
+			MuscleGroups: []DraftMuscleGroup{{
+				Muscle: "Chest", ExerciseID: "flat-barbell-bench-press", Sets: 2,
+			}},
+		}},
+	}, state)
+	ex := &m.Days[0].Exercises[0]
+	ex.Weeks[0].Sets[0].Reps = 10
+	ex.Weeks[0].Sets[0].IgnoreForProgression = true
+	HydrateTargets(&m, state.Settings)
+	if got := ex.Weeks[0].Sets[0].Reps; got != 10 {
+		t.Fatalf("current set reps = %d, want 10", got)
+	}
+	if got := ex.Weeks[1].Sets[0].TargetReps; got != 7 {
+		t.Fatalf("week 2 target reps = %d, want planned 7", got)
+	}
+}
+
 func TestSecondSetAutoregulatesFromPreviousWeek(t *testing.T) {
 	state := DefaultState()
 	m := CreateMesocycleFromDraft(CreateMesocycleRequest{
@@ -402,6 +426,56 @@ func TestSecondSetAutoregulatesFromPreviousWeek(t *testing.T) {
 	}
 	if got := ex.Weeks[3].Sets[1].Reps; got != 7 {
 		t.Fatalf("week 4 second-set reps = %d, want 7", got)
+	}
+}
+
+func TestManualRepsPropagateToDeload(t *testing.T) {
+	state := DefaultState()
+	m := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name:  "Deload Reps",
+		Weeks: 5,
+		Days: []DraftDay{{
+			Name: "Monday",
+			MuscleGroups: []DraftMuscleGroup{{
+				Muscle: "Chest", ExerciseID: "flat-barbell-bench-press", Sets: 2,
+			}},
+		}},
+	}, state)
+	ex := &m.Days[0].Exercises[0]
+	if got := ex.Weeks[4].Sets[0].TargetReps; got != 3 {
+		t.Fatalf("initial deload target reps = %d, want 3", got)
+	}
+	ex.Weeks[2].Sets[0].Reps = 10 // week 3 target is 8, +2 manual
+	HydrateTargets(&m, state.Settings)
+	if got := ex.Weeks[4].Sets[0].TargetReps; got != 5 {
+		t.Fatalf("deload target reps after manual change = %d, want 5", got)
+	}
+	if got := ex.Weeks[4].Sets[0].Reps; got != 5 {
+		t.Fatalf("deload reps after manual change = %d, want 5", got)
+	}
+}
+
+func TestDeloadHalvesEachStartingSetIndependently(t *testing.T) {
+	state := DefaultState()
+	m := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name:  "Deload Per Set",
+		Weeks: 5,
+		Days: []DraftDay{{
+			Name: "Monday",
+			MuscleGroups: []DraftMuscleGroup{{
+				Muscle: "Chest", ExerciseID: "flat-barbell-bench-press", Sets: 2,
+			}},
+		}},
+	}, state)
+	ex := &m.Days[0].Exercises[0]
+	ex.RepStart = 9
+	ex.RepEnd = 12
+	HydrateTargets(&m, state.Settings)
+	if got0, got1 := ex.Weeks[0].Sets[0].TargetReps, ex.Weeks[0].Sets[1].TargetReps; got0 != 9 || got1 != 8 {
+		t.Fatalf("week 1 reps = %d,%d, want 9,8", got0, got1)
+	}
+	if got0, got1 := ex.Weeks[4].Sets[0].TargetReps, ex.Weeks[4].Sets[1].TargetReps; got0 != 4 || got1 != 4 {
+		t.Fatalf("deload reps = %d,%d, want 4,4", got0, got1)
 	}
 }
 

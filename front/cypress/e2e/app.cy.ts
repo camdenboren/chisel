@@ -89,7 +89,7 @@ describe("Chisel golden paths", () => {
     cy.get('[data-testid="weight-input"]').first().clear().type("180");
     cy.get('[data-testid="weight-input"]').first().blur();
     cy.contains("Update future workouts?").should("be.visible");
-    cy.contains("Keep original progression").click();
+    cy.contains("Current set only").click();
     cy.get('[data-testid="reps-input"]').first().clear().type("7");
     cy.get('[data-testid="log-button"]').first().click();
 
@@ -133,7 +133,7 @@ describe("Chisel golden paths", () => {
     cy.get('[data-testid="weight-input"]').first().clear().type("160");
     cy.get('[data-testid="weight-input"]').first().blur();
     cy.contains("Update future workouts?").should("be.visible");
-    cy.contains("Progress from change").click();
+    cy.contains("Update future progressions").click();
     cy.get('button[aria-label="Next workout"]').click();
     cy.get('[data-testid="weight-input"]').first().should("have.value", "165");
   });
@@ -395,7 +395,7 @@ describe("Chisel golden paths", () => {
     cy.get('[data-testid="weight-input"]').first().clear().type("999");
     cy.get('[data-testid="weight-input"]').first().blur();
     cy.contains("Update future workouts?").should("be.visible");
-    cy.contains("Keep original progression").click();
+    cy.contains("Current set only").click();
     cy.get('[data-testid="reps-input"]').first().clear().type("8");
     cy.get('[data-testid="log-button"]').first().click();
     cy.get('[data-testid="recommended-sets"]', { timeout: 10000 }).should(

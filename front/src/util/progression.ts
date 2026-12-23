@@ -441,7 +441,7 @@ export function roundToIncrement(value: number, increment: number): number {
 }
 
 export function isMaintenanceExercise(
-  ex: MesoExercise,
+  ex: Pick<MesoExercise, "muscle" | "maintenance">,
   settings: Settings,
 ): boolean {
   return (
@@ -452,17 +452,15 @@ export function isMaintenanceExercise(
   );
 }
 
-export function targetWeight(
-  ex: MesoExercise,
+export function targetWeightMultiplier(
+  ex: Pick<MesoExercise, "repStart" | "muscle" | "maintenance">,
   week: number,
   weeks: number,
   settings: Settings,
   intraJumpPercent = 0,
 ): number {
   const { base, inc } = inferIntensity(ex, weeks, intraJumpPercent);
-  if (isMaintenanceExercise(ex, settings)) {
-    return roundToIncrement(ex.base10rm * base, ex.weightIncrement);
-  }
+  if (isMaintenanceExercise(ex, settings)) return base;
   let mult = base;
   const effectiveWeek = progressWeek(week, weeks);
   if (effectiveWeek > 1) {
@@ -470,6 +468,23 @@ export function targetWeight(
     const jump = Math.max(0, intraJumpPercent / 100);
     if (mult > base + jump) mult = base + jump;
   }
+  return mult;
+}
+
+export function targetWeight(
+  ex: MesoExercise,
+  week: number,
+  weeks: number,
+  settings: Settings,
+  intraJumpPercent = 0,
+): number {
+  const mult = targetWeightMultiplier(
+    ex,
+    week,
+    weeks,
+    settings,
+    intraJumpPercent,
+  );
   return roundToIncrement(ex.base10rm * mult, ex.weightIncrement);
 }
 
@@ -514,9 +529,29 @@ function effectiveSetReps(
   fallbackFirst: number,
 ): number {
   const set = week?.sets[setIndex];
+  if (set?.ignoreForProgression) {
+    if (set.targetReps) return set.targetReps;
+    return perSetReps(fallbackFirst, setIndex, drop);
+  }
   if (set?.reps) return set.reps;
   if (set?.targetReps) return set.targetReps;
   return perSetReps(fallbackFirst, setIndex, drop);
+}
+
+function deloadTargetReps(
+  si: number,
+  week1Effective: number,
+  plannedFirstWeek: number,
+  plannedPrevFirst: number,
+  prevWeek: ExerciseWeek | undefined,
+  prevFirstReps: number,
+  repDrop: number,
+): number {
+  const baseline = Math.max(1, Math.floor(week1Effective / 2));
+  const plannedLast = perSetReps(plannedPrevFirst, si, repDrop);
+  const effectiveLast = effectiveSetReps(prevWeek, si, repDrop, prevFirstReps);
+  const week1Delta = week1Effective - perSetReps(plannedFirstWeek, si, repDrop);
+  return Math.max(1, baseline + effectiveLast - plannedLast - week1Delta);
 }
 
 export function hydrateTargets(m: Mesocycle, settingsInput: Settings): void {
@@ -553,6 +588,7 @@ export function hydrateTargets(m: Mesocycle, settingsInput: Settings): void {
       if (ex.weeks.length > m.weeks) ex.weeks.length = m.weeks;
 
       let week1Reps = 0;
+      let week1SetReps: number[] = [];
       ex.weeks.forEach((week, wi) => {
         week.week = wi + 1;
         const deload = isDeloadWeek(m.weeks, week.week);
@@ -597,18 +633,32 @@ export function hydrateTargets(m: Mesocycle, settingsInput: Settings): void {
         const prevFirstReps = prevWeek
           ? effectiveSetReps(prevWeek, 0, repDrop, plannedPrevFirst)
           : 0;
-        let firstSetTarget = 0;
-        if (wi === 0) {
-          firstSetTarget = targetReps(ex, 1, m.weeks, settings);
-        } else if (deload) {
-          const base = week1Reps || targetReps(ex, 1, m.weeks, settings);
-          firstSetTarget = Math.max(1, Math.floor(base / 2));
-        }
+        const plannedFirstWeek =
+          wi === 0 || deload ? targetReps(ex, 1, m.weeks, settings) : 0;
+        const firstSetTarget = wi === 0 ? plannedFirstWeek : 0;
 
         for (const [si, set] of week.sets.entries()) {
           let setReps: number;
-          if (wi === 0 || deload) {
+          if (wi === 0) {
             setReps = perSetReps(firstSetTarget, si, repDrop);
+          } else if (deload) {
+            const week1Effective =
+              week1SetReps[si] ??
+              effectiveSetReps(
+                ex.weeks[0],
+                si,
+                repDrop,
+                week1Reps || plannedFirstWeek,
+              );
+            setReps = deloadTargetReps(
+              si,
+              week1Effective,
+              plannedFirstWeek,
+              plannedPrevFirst,
+              prevWeek,
+              prevFirstReps,
+              repDrop,
+            );
           } else {
             const plannedCur = perSetReps(plannedCurFirst, si, repDrop);
             const plannedPrev = perSetReps(plannedPrevFirst, si, repDrop);
@@ -635,10 +685,11 @@ export function hydrateTargets(m: Mesocycle, settingsInput: Settings): void {
           }
         }
         if (wi === 0) {
+          week1SetReps = week.sets.map((_, si) =>
+            effectiveSetReps(week, si, repDrop, firstSetTarget),
+          );
           week1Reps =
-            week.sets.length > 0 && week.sets[0].reps > 0
-              ? week.sets[0].reps
-              : firstSetTarget;
+            week1SetReps.length > 0 ? week1SetReps[0] : firstSetTarget;
         }
       });
     }
@@ -797,15 +848,16 @@ export function createMesocycleFromDraft(
   return m;
 }
 
-function estimateRepsAtWeight(
+export function estimateRepsAtWeight(
   oldReps: number,
   oldWeight: number,
   newWeight: number,
+  maxReps = oldReps,
 ): number {
   if (oldReps <= 0 || oldWeight <= 0 || newWeight <= 0) return oldReps;
   // Epley: 1RM = weight * (1 + reps / 30)
   const reps = (oldWeight / newWeight) * (oldReps + 30) - 30;
-  return clamp(Math.round(reps), 1, oldReps);
+  return clamp(Math.round(reps), 1, maxReps);
 }
 
 function nextProgressionTargets(

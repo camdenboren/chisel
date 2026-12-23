@@ -67,6 +67,7 @@ export interface SetLog {
   targetRir: number;
   isDropSet?: boolean;
   isMyoRep?: boolean;
+  ignoreForProgression?: boolean;
 }
 
 export interface Biofeedback {

@@ -32,11 +32,13 @@ import type {
 } from "@/util/types";
 import { INTENSITY_TECHNIQUES } from "@/util/types";
 import {
+  estimateRepsAtWeight,
   hydrateTargets,
   inferIntensity,
   isMaintenanceExercise,
   muscleSessionFeedbackParts,
   targetWeight,
+  targetWeightMultiplier,
   uid,
 } from "@/util/progression";
 import { deepClone } from "@/util/utils";
@@ -50,6 +52,7 @@ import { Badge } from "@/comp/ui/badge";
 import { Input } from "@/comp/ui/input";
 import { NumberInput } from "@/comp/ui/number-input";
 import { Textarea } from "@/comp/ui/textarea";
+import { Checkbox } from "@/comp/ui/checkbox";
 import { Progress } from "@/comp/ui/progress";
 import {
   DropdownMenu,
@@ -104,12 +107,27 @@ type ProgressionPrompt =
       exerciseIdx: number;
       setIdx: number;
       value: number;
+      canAdjustReps: boolean;
+      adjustReps: boolean;
     }
   | {
       kind: "sets";
       exerciseIdx: number;
       newCount: number;
       removeIndex?: number;
+    }
+  | {
+      kind: "reps";
+      exerciseIdx: number;
+      setIdx: number;
+      value: number;
+      isStart: boolean;
+      canAdjustWeight: boolean;
+      adjustWeights: boolean;
+      oldLabel?: string;
+      oldPercent?: number;
+      newLabel?: string;
+      newPercent?: number;
     };
 
 function createSetLog(ex: MesoExercise, last?: SetLog): SetLog {
@@ -128,6 +146,44 @@ function resizeWeekSets(ex: MesoExercise, week: ExerciseWeek, count: number) {
     week.sets.push(createSetLog(ex, week.sets[week.sets.length - 1]));
   }
   if (week.sets.length > count) week.sets.length = count;
+}
+
+function blurOnEnter(e: React.KeyboardEvent<HTMLInputElement>) {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    e.currentTarget.blur();
+  }
+}
+
+function roundHundredth(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+function forEachPendingSet(ex: MesoExercise, fn: (set: SetLog) => void): void {
+  for (const week of ex.weeks) {
+    for (const set of week.sets) {
+      if (!set.done) fn(set);
+    }
+  }
+}
+
+function intensityBandChange(
+  ex: MesoExercise,
+  repStart: number,
+  weeks: number,
+  intraJumpPercent: number,
+) {
+  const oldIntensity = inferIntensity(ex, weeks, intraJumpPercent);
+  const newIntensity = inferIntensity({ repStart }, weeks, intraJumpPercent);
+  return {
+    changed: oldIntensity.label !== newIntensity.label,
+    oldLabel: oldIntensity.label,
+    oldPercent: Math.round(oldIntensity.base * 100),
+    newLabel: newIntensity.label,
+    newPercent: Math.round(newIntensity.base * 100),
+    oldBase: oldIntensity.base,
+    newBase: newIntensity.base,
+  };
 }
 
 function sharesMuscle(ex: MesoExercise, targetMuscle: string): boolean {
@@ -180,9 +236,11 @@ export function WorkoutView({
   const [relabelOpen, setRelabelOpen] = React.useState(false);
   const [relabelDraft, setRelabelDraft] = React.useState("");
   const [progressOpen, setProgressOpen] = React.useState(false);
+  const [tenRmOpen, setTenRmOpen] = React.useState(false);
   const [progressionPrompt, setProgressionPrompt] =
     React.useState<ProgressionPrompt | null>(null);
   const promptedWeights = React.useRef(new Map<string, number>());
+  const promptedReps = React.useRef(new Map<string, number>());
 
   React.useEffect(() => {
     if (weekIdx >= meso.weeks) setWeekIdx(Math.max(0, meso.weeks - 1));
@@ -192,6 +250,10 @@ export function WorkoutView({
 
   const day: MesoDay | undefined = meso.days[dayIdx];
   const currentWeek = weekIdx + 1;
+
+  function promptKey(ei: number, si: number): string {
+    return `${dayIdx}:${ei}:${weekIdx}:${si}`;
+  }
 
   function goPrevious() {
     if (navStep === "week") {
@@ -259,23 +321,44 @@ export function WorkoutView({
     );
   }
 
-  function updateStartReps(ei: number, value: number) {
-    const repStart = Math.max(1, Math.round(value));
+  function applyStartReps(ei: number, value: number, adjustWeights: boolean) {
+    const current = day?.exercises[ei];
+    if (!current) return;
+    const repStart = Math.max(1, Math.min(100, Math.round(value)));
+    const oldStart = Math.max(1, current.repStart || 12);
+    const oldEnd = Math.max(oldStart, current.repEnd || oldStart + 3);
+    const rangeWidth = Math.max(0, oldEnd - oldStart);
+    const band = intensityBandChange(
+      current,
+      repStart,
+      meso.weeks,
+      meso.intraJumpPercent,
+    );
+    const preservedBase =
+      band.changed && !adjustWeights && band.newBase > 0
+        ? roundHundredth(current.base10rm * (band.oldBase / band.newBase))
+        : current.base10rm;
     updateExercise(ei, (ex) => {
-      const oldStart = Math.max(1, ex.repStart || 12);
-      const oldEnd = Math.max(oldStart, ex.repEnd || oldStart + 3);
-      const rangeWidth = Math.max(0, oldEnd - oldStart);
       ex.repStart = repStart;
       ex.repEnd = repStart + rangeWidth;
-      // Reset auto-managed set targets so the new intensity band reprices
-      // weights and re-drops reps for the latter sets in this exercise.
-      for (const week of ex.weeks) {
-        for (const set of week.sets) {
-          if (set.done) continue;
-          set.weight = 0;
-          set.reps = 0;
-        }
-      }
+      ex.base10rm = preservedBase;
+      forEachPendingSet(ex, (set) => {
+        set.reps = 0;
+        set.ignoreForProgression = false;
+        if (band.changed && adjustWeights) set.weight = 0;
+      });
+    });
+  }
+
+  function updateExerciseBase10RM(dIdx: number, exIdx: number, value: number) {
+    const base10rm = Math.max(0, roundHundredth(value));
+    updateMeso((m) => {
+      const ex = m.days[dIdx]?.exercises[exIdx];
+      if (!ex) return;
+      ex.base10rm = base10rm;
+      forEachPendingSet(ex, (set) => {
+        set.weight = 0;
+      });
     });
   }
 
@@ -319,7 +402,12 @@ export function WorkoutView({
     });
   }
 
-  function applyWeightCourseCorrection(ei: number, si: number, value: number) {
+  function applyWeightCourseCorrection(
+    ei: number,
+    si: number,
+    value: number,
+    adjustReps = false,
+  ) {
     updateMeso((m) => {
       const d = m.days[dayIdx];
       const ex = d?.exercises[ei];
@@ -333,13 +421,36 @@ export function WorkoutView({
         targetWeight(ex, currentWeek, m.weeks, settings, m.intraJumpPercent);
       set.weight = value;
       if (value > 0) {
-        if (oldTarget > 0) {
-          ex.base10rm =
-            Math.round(ex.base10rm * (value / oldTarget) * 100) / 100;
+        if (adjustReps && weekIdx === 0 && si === 0 && oldTarget > 0) {
+          // Optionally re-estimate starting reps from the new weight, which
+          // can move the exercise into a new intensity band.
+          const oldStart = Math.max(1, ex.repStart || 12);
+          const oldEnd = Math.max(oldStart, ex.repEnd || oldStart + 3);
+          const rangeWidth = Math.max(0, oldEnd - oldStart);
+          const repStart = estimateRepsAtWeight(
+            oldStart,
+            oldTarget,
+            value,
+            100,
+          );
+          ex.repStart = repStart;
+          ex.repEnd = repStart + rangeWidth;
+          const mult = targetWeightMultiplier(
+            ex,
+            currentWeek,
+            m.weeks,
+            settings,
+            m.intraJumpPercent,
+          );
+          if (mult > 0) {
+            ex.base10rm = roundHundredth(value / mult);
+          }
+        } else if (oldTarget > 0) {
+          ex.base10rm = roundHundredth(ex.base10rm * (value / oldTarget));
         } else {
           const intensity = inferIntensity(ex, m.weeks, m.intraJumpPercent);
           if (intensity.base > 0) {
-            ex.base10rm = Math.round((value / intensity.base) * 100) / 100;
+            ex.base10rm = roundHundredth(value / intensity.base);
           }
         }
       }
@@ -384,12 +495,45 @@ export function WorkoutView({
     }, true);
   }
 
+  function maybePromptReps(ei: number, si: number) {
+    const ex = day?.exercises[ei];
+    if (!ex) return;
+    const set = getWeek(ex, weekIdx).sets[si];
+    if (!set || set.reps === set.targetReps) return;
+    const key = promptKey(ei, si);
+    if (promptedReps.current.get(key) === set.reps) return;
+    promptedReps.current.set(key, set.reps);
+    const isStart = weekIdx === 0 && si === 0;
+    const band = isStart
+      ? intensityBandChange(
+          ex,
+          Math.max(1, Math.min(100, Math.round(set.reps))),
+          meso.weeks,
+          meso.intraJumpPercent,
+        )
+      : null;
+    const canAdjustWeight = !!band?.changed;
+    setProgressionPrompt({
+      kind: "reps",
+      exerciseIdx: ei,
+      setIdx: si,
+      value: set.reps,
+      isStart,
+      canAdjustWeight,
+      adjustWeights: false,
+      oldLabel: canAdjustWeight ? band?.oldLabel : undefined,
+      oldPercent: canAdjustWeight ? band?.oldPercent : undefined,
+      newLabel: canAdjustWeight ? band?.newLabel : undefined,
+      newPercent: canAdjustWeight ? band?.newPercent : undefined,
+    });
+  }
+
   function maybePromptWeight(ei: number, si: number) {
     const ex = day?.exercises[ei];
     if (!ex) return;
     const set = getWeek(ex, weekIdx).sets[si];
     if (!set || set.weight === set.targetWeight) return;
-    const key = `${dayIdx}:${ei}:${weekIdx}:${si}`;
+    const key = promptKey(ei, si);
     if (promptedWeights.current.get(key) === set.weight) return;
     promptedWeights.current.set(key, set.weight);
     setProgressionPrompt({
@@ -397,6 +541,8 @@ export function WorkoutView({
       exerciseIdx: ei,
       setIdx: si,
       value: set.weight,
+      canAdjustReps: weekIdx === 0 && si === 0,
+      adjustReps: false,
     });
   }
 
@@ -409,16 +555,48 @@ export function WorkoutView({
           prompt.exerciseIdx,
           prompt.setIdx,
           prompt.value,
+          prompt.adjustReps,
         );
-      } else {
+      } else if (prompt.kind === "sets") {
         applySetsCourseCorrection(
           prompt.exerciseIdx,
           prompt.newCount,
           prompt.removeIndex,
         );
+      } else if (prompt.isStart) {
+        applyStartReps(prompt.exerciseIdx, prompt.value, prompt.adjustWeights);
+      } else {
+        updateSet(prompt.exerciseIdx, prompt.setIdx, {
+          reps: prompt.value,
+          ignoreForProgression: false,
+        });
       }
+    } else if (prompt.kind === "reps") {
+      updateSet(prompt.exerciseIdx, prompt.setIdx, {
+        reps: prompt.value,
+        ignoreForProgression: true,
+      });
     }
     setProgressionPrompt(null);
+  }
+
+  function progressionPromptDescription(prompt: ProgressionPrompt): string {
+    const name = day?.exercises[prompt.exerciseIdx]?.name || "This exercise";
+    const suffix =
+      "Update only the current set, or update future workouts' progressions?";
+    if (prompt.kind === "weight") {
+      return `${name} was changed to ${prompt.value} ${meso.units}. ${suffix}`;
+    }
+    if (prompt.kind === "sets") {
+      return `${name} was changed to ${prompt.newCount} sets. Update only the current week, or update future workouts' progressions?`;
+    }
+    if (!prompt.isStart) {
+      return `${name} set ${prompt.setIdx + 1} reps changed to ${prompt.value}. ${suffix}`;
+    }
+    const band = prompt.canAdjustWeight
+      ? ` (${prompt.oldLabel} ${prompt.oldPercent}% → ${prompt.newLabel} ${prompt.newPercent}% 10RM)`
+      : "";
+    return `${name} start reps changed to ${prompt.value}${band}. ${suffix}`;
   }
 
   function applyFeedback(
@@ -653,6 +831,9 @@ export function WorkoutView({
               <DropdownMenuItem onSelect={() => setProgressOpen(true)}>
                 <TrendingUp className="size-4" /> Progressions
               </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setTenRmOpen(true)}>
+                <Dumbbell className="size-4" /> Edit 10RMs
+              </DropdownMenuItem>
               <DropdownMenuItem onSelect={onSummary}>
                 <ListChecks className="size-4" /> Summary
               </DropdownMenuItem>
@@ -762,20 +943,6 @@ export function WorkoutView({
                   </h2>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     <span className="uppercase">{ex.equipment}</span>
-                    <span>·</span>
-                    <label className="inline-flex items-center gap-1">
-                      <span>Start reps</span>
-                      <NumberInput
-                        min={1}
-                        max={100}
-                        step={1}
-                        value={ex.repStart || 12}
-                        onChange={(value) => updateStartReps(ei, value)}
-                        className="h-6 w-14 px-1 text-center text-xs"
-                        aria-label={`${ex.name} start reps`}
-                        data-testid="workout-rep-start"
-                      />
-                    </label>
                     <span>·</span>
                     <span>
                       {ex.intensityLabel || "Auto"} intensity (
@@ -950,12 +1117,11 @@ export function WorkoutView({
                         step={ex.weightIncrement > 0 ? ex.weightIncrement : 5}
                         value={set.weight}
                         onChange={(value) => {
-                          promptedWeights.current.delete(
-                            `${dayIdx}:${ei}:${weekIdx}:${si}`,
-                          );
+                          promptedWeights.current.delete(promptKey(ei, si));
                           updateSet(ei, si, { weight: value });
                         }}
                         onBlur={() => maybePromptWeight(ei, si)}
+                        onKeyDown={blurOnEnter}
                         className="h-9 pr-8 text-center"
                         aria-label={`${ex.name} set ${si + 1} weight`}
                         data-testid="weight-input"
@@ -969,12 +1135,14 @@ export function WorkoutView({
                         min={0}
                         value={set.reps}
                         onChange={(value) => {
-                          if (weekIdx === 0 && si === 0) {
-                            updateStartReps(ei, value);
-                            return;
-                          }
-                          updateSet(ei, si, { reps: value });
+                          promptedReps.current.delete(promptKey(ei, si));
+                          updateSet(ei, si, {
+                            reps: value,
+                            ignoreForProgression: true,
+                          });
                         }}
+                        onBlur={() => maybePromptReps(ei, si)}
+                        onKeyDown={blurOnEnter}
                         className="h-9 pr-10 text-center"
                         aria-label={`${ex.name} set ${si + 1} reps`}
                         data-testid="reps-input"
@@ -1077,26 +1245,60 @@ export function WorkoutView({
 
       <Dialog
         open={!!progressionPrompt}
-        onOpenChange={(v) => !v && setProgressionPrompt(null)}
+        onOpenChange={(v) => {
+          if (!v) setProgressionPrompt(null);
+        }}
       >
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Update future workouts?</DialogTitle>
             <DialogDescription>
-              {progressionPrompt?.kind === "weight"
-                ? `${day?.exercises[progressionPrompt.exerciseIdx]?.name || "This exercise"} was changed to ${progressionPrompt.value} ${meso.units}. Should future workouts progress relative to this change, or keep the original progression?`
-                : `${day?.exercises[progressionPrompt?.exerciseIdx ?? 0]?.name || "This exercise"} was changed to ${progressionPrompt?.newCount} sets. Should future workouts progress relative to this change, or keep the original progression?`}
+              {progressionPrompt
+                ? progressionPromptDescription(progressionPrompt)
+                : ""}
             </DialogDescription>
           </DialogHeader>
+          {progressionPrompt?.kind === "weight" &&
+            progressionPrompt.canAdjustReps && (
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={progressionPrompt.adjustReps}
+                  onCheckedChange={(v) =>
+                    setProgressionPrompt({
+                      ...progressionPrompt,
+                      adjustReps: !!v,
+                    })
+                  }
+                />
+                Also re-estimate starting reps and intensity for the new weight
+              </label>
+            )}
+          {progressionPrompt?.kind === "reps" &&
+            progressionPrompt.canAdjustWeight && (
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={progressionPrompt.adjustWeights}
+                  onCheckedChange={(v) =>
+                    setProgressionPrompt({
+                      ...progressionPrompt,
+                      adjustWeights: !!v,
+                    })
+                  }
+                />
+                Also update weights for the new intensity band
+              </label>
+            )}
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => setProgressionPrompt(null)}
+              onClick={() => resolveProgressionPrompt(false)}
             >
-              Keep original progression
+              {progressionPrompt?.kind === "sets"
+                ? "Current week only"
+                : "Current set only"}
             </Button>
             <Button onClick={() => resolveProgressionPrompt(true)}>
-              Progress from change
+              Update future progressions
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1214,6 +1416,69 @@ export function WorkoutView({
             >
               Save
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={tenRmOpen} onOpenChange={setTenRmOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Exercise 10RMs</DialogTitle>
+            <DialogDescription>
+              Review and adjust the 10RM for every exercise in this mesocycle.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[60vh] space-y-4 overflow-y-auto pr-1">
+            {meso.days.map((d, di) => (
+              <div key={d.id || di} className="space-y-2">
+                <div className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  {d.name}
+                  {d.label ? ` · ${d.label}` : ""}
+                </div>
+                <div className="divide-y rounded-lg border">
+                  {d.exercises.length === 0 ? (
+                    <div className="p-3 text-xs text-muted-foreground">
+                      No exercises.
+                    </div>
+                  ) : (
+                    d.exercises.map((ex, exIdx) => (
+                      <div
+                        key={ex.id}
+                        className="flex items-center justify-between gap-3 p-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-medium">
+                            {ex.name}
+                          </div>
+                          <div className="text-xs text-muted-foreground uppercase">
+                            {ex.muscle} · {ex.repStart}-{ex.repEnd} reps
+                          </div>
+                        </div>
+                        <label className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                          <NumberInput
+                            min={0}
+                            step={
+                              ex.weightIncrement > 0 ? ex.weightIncrement : 5
+                            }
+                            value={ex.base10rm}
+                            onChange={(value) =>
+                              updateExerciseBase10RM(di, exIdx, value)
+                            }
+                            className="h-8 w-24 text-center"
+                            aria-label={`${ex.name} 10RM`}
+                            data-testid={`tenrm-input-${di}-${exIdx}`}
+                          />
+                          <span>{meso.units}</span>
+                        </label>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setTenRmOpen(false)}>Close</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

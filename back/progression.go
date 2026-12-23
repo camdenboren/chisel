@@ -403,6 +403,12 @@ func TargetReps(ex MesoExercise, week, weeks int, settings Settings) int {
 func effectiveSetReps(week *ExerciseWeek, setIndex, drop, fallbackFirst int) int {
 	if week != nil && setIndex < len(week.Sets) {
 		s := week.Sets[setIndex]
+		if s.IgnoreForProgression {
+			if s.TargetReps > 0 {
+				return s.TargetReps
+			}
+			return perSetReps(fallbackFirst, setIndex, drop)
+		}
 		if s.Reps > 0 {
 			return s.Reps
 		}
@@ -411,6 +417,18 @@ func effectiveSetReps(week *ExerciseWeek, setIndex, drop, fallbackFirst int) int
 		}
 	}
 	return perSetReps(fallbackFirst, setIndex, drop)
+}
+
+func deloadSetReps(
+	si, week1Effective, plannedFirstWeek, plannedPrevFirst int,
+	prevWeek *ExerciseWeek,
+	prevFirstReps, repDrop int,
+) int {
+	baseline := max(1, week1Effective/2)
+	plannedLast := perSetReps(plannedPrevFirst, si, repDrop)
+	effectiveLast := effectiveSetReps(prevWeek, si, repDrop, prevFirstReps)
+	week1Delta := week1Effective - perSetReps(plannedFirstWeek, si, repDrop)
+	return max(1, baseline+effectiveLast-plannedLast-week1Delta)
 }
 
 // HydrateTargets fills in every week/set target from the automatic progression
@@ -480,6 +498,7 @@ func HydrateTargets(m *Mesocycle, settings Settings) {
 			}
 
 			week1Reps := 0
+			var week1SetReps []int
 			for wi := range ex.Weeks {
 				week := &ex.Weeks[wi]
 				week.Week = wi + 1
@@ -511,22 +530,40 @@ func HydrateTargets(m *Mesocycle, settings Settings) {
 					prevWeek = &ex.Weeks[wi-1]
 					prevFirstReps = effectiveSetReps(prevWeek, 0, repDrop, plannedPrevFirst)
 				}
+				plannedFirstWeek := 0
+				if wi == 0 || deload {
+					plannedFirstWeek = TargetReps(*ex, 1, m.Weeks, settings)
+				}
 				firstSetTarget := 0
 				if wi == 0 {
-					firstSetTarget = TargetReps(*ex, 1, m.Weeks, settings)
-				} else if deload {
-					base := week1Reps
-					if base <= 0 {
-						base = TargetReps(*ex, 1, m.Weeks, settings)
-					}
-					firstSetTarget = max(1, base/2)
+					firstSetTarget = plannedFirstWeek
 				}
 
 				for si := range week.Sets {
 					s := &week.Sets[si]
 					var setReps int
-					if wi == 0 || deload {
+					if wi == 0 {
 						setReps = perSetReps(firstSetTarget, si, repDrop)
+					} else if deload {
+						week1Effective := 0
+						if si < len(week1SetReps) {
+							week1Effective = week1SetReps[si]
+						} else {
+							base := week1Reps
+							if base <= 0 {
+								base = plannedFirstWeek
+							}
+							week1Effective = effectiveSetReps(&ex.Weeks[0], si, repDrop, base)
+						}
+						setReps = deloadSetReps(
+							si,
+							week1Effective,
+							plannedFirstWeek,
+							plannedPrevFirst,
+							prevWeek,
+							prevFirstReps,
+							repDrop,
+						)
 					} else {
 						plannedCur := perSetReps(plannedCurFirst, si, repDrop)
 						plannedPrev := perSetReps(plannedPrevFirst, si, repDrop)
@@ -552,8 +589,12 @@ func HydrateTargets(m *Mesocycle, settings Settings) {
 					}
 				}
 				if wi == 0 {
-					if len(week.Sets) > 0 && week.Sets[0].Reps > 0 {
-						week1Reps = week.Sets[0].Reps
+					week1SetReps = week1SetReps[:0]
+					for si := range week.Sets {
+						week1SetReps = append(week1SetReps, effectiveSetReps(week, si, repDrop, firstSetTarget))
+					}
+					if len(week1SetReps) > 0 {
+						week1Reps = week1SetReps[0]
 					} else {
 						week1Reps = firstSetTarget
 					}
