@@ -83,6 +83,9 @@ type BuilderState = {
   units: string;
   goal: string;
   editingTemplateId?: string;
+  templateCategory?: string;
+  templateSex?: string;
+  templateDescription?: string;
   key: number;
 };
 
@@ -474,18 +477,21 @@ export default function App() {
     return Promise.resolve();
   }
 
-  function openTemplateBuilder(tpl?: Template) {
+  function openTemplateBuilder(tpl?: Template, duplicate = false) {
     setBuilder({
       mode: "template",
       returnView: "templates",
-      name: tpl?.name || "",
+      name: tpl ? (duplicate ? `${tpl.name} (copy)` : tpl.name) : "",
       days: tpl
         ? templateToDraftDays(tpl, library, state?.customExercises || [])
         : undefined,
       weeks: tpl?.weeks || state?.settings.mesocycleWeeks || 5,
       units: state?.settings.units || "lb",
       goal: state?.settings.goal || "bulk",
-      editingTemplateId: tpl?.id,
+      editingTemplateId: duplicate ? undefined : tpl?.id,
+      templateCategory: tpl?.category,
+      templateSex: tpl?.sex,
+      templateDescription: tpl?.description,
       key: Date.now(),
     });
   }
@@ -709,6 +715,9 @@ export default function App() {
         initialWeeks={builder.weeks}
         initialUnits={builder.units}
         initialGoal={builder.goal}
+        initialCategory={builder.templateCategory}
+        initialSex={builder.templateSex}
+        initialDescription={builder.templateDescription}
         settings={state.settings}
         library={library}
         customExercises={state.customExercises}
@@ -768,6 +777,7 @@ export default function App() {
         onUseTemplate={useTemplate}
         onCreate={() => openTemplateBuilder()}
         onEdit={(tpl) => openTemplateBuilder(tpl)}
+        onDuplicate={(tpl) => openTemplateBuilder(tpl, true)}
         onDelete={(tpl) => {
           if (!confirm(`Delete template "${tpl.name}"?`)) return;
           const current = stateRef.current;

@@ -61,6 +61,9 @@ export function BuilderView({
   initialWeeks = 4,
   initialUnits = "lb",
   initialGoal = "bulk",
+  initialCategory = "Custom",
+  initialSex = "All",
+  initialDescription = "",
   settings,
   library,
   customExercises,
@@ -76,6 +79,9 @@ export function BuilderView({
   initialWeeks?: number;
   initialUnits?: string;
   initialGoal?: string;
+  initialCategory?: string;
+  initialSex?: string;
+  initialDescription?: string;
   settings: Settings;
   library: Exercise[];
   customExercises: Exercise[];
@@ -111,8 +117,8 @@ export function BuilderView({
   const [deloadWeightCut, setDeloadWeightCut] = React.useState(
     settings.deloadWeightCut || "none",
   );
-  const [tplCategory, setTplCategory] = React.useState("Custom");
-  const [tplSex, setTplSex] = React.useState("All");
+  const [tplCategory, setTplCategory] = React.useState(initialCategory);
+  const [tplSex, setTplSex] = React.useState(initialSex);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
   const [dragSource, setDragSource] = React.useState<{
@@ -278,6 +284,7 @@ export function BuilderView({
         sex: tplSex,
         daysPerWeek: days.length,
         weeks,
+        description: initialDescription || undefined,
         workouts: days.map((d) => ({
           id: d.id,
           name: d.name,

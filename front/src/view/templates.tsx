@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import * as React from "react";
-import { Plus, MoreVertical, Trash2, Pencil } from "lucide-react";
+import { Plus, MoreVertical, Trash2, Pencil, Copy } from "lucide-react";
 import type { Template } from "@/util/types";
 import { Button } from "@/comp/ui/button";
 import { Badge } from "@/comp/ui/badge";
@@ -20,11 +20,13 @@ function TemplateCard({
   onOpen,
   onDelete,
   onEdit,
+  onDuplicate,
 }: {
   tpl: Template;
   onOpen: () => void;
   onDelete?: () => void;
   onEdit?: () => void;
+  onDuplicate?: () => void;
 }) {
   return (
     <div
@@ -46,7 +48,7 @@ function TemplateCard({
           {!tpl.builtIn && <Badge variant="outline">Saved</Badge>}
         </div>
       </button>
-      {(onDelete || onEdit) && (
+      {(onDelete || onEdit || onDuplicate) && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -61,6 +63,11 @@ function TemplateCard({
             {onEdit && (
               <DropdownMenuItem onSelect={onEdit}>
                 <Pencil className="size-4" /> Edit
+              </DropdownMenuItem>
+            )}
+            {onDuplicate && (
+              <DropdownMenuItem onSelect={onDuplicate}>
+                <Copy className="size-4" /> Create new from template
               </DropdownMenuItem>
             )}
             {onDelete && (
@@ -81,6 +88,7 @@ export function TemplatesView({
   onUseTemplate,
   onCreate,
   onEdit,
+  onDuplicate,
   onDelete,
   tab,
   onTabChange,
@@ -90,6 +98,7 @@ export function TemplatesView({
   onUseTemplate: (tpl: Template) => void;
   onCreate: () => void;
   onEdit: (tpl: Template) => void;
+  onDuplicate: (tpl: Template) => void;
   onDelete: (tpl: Template) => void;
   tab?: string;
   onTabChange?: (v: string) => void;
@@ -150,6 +159,7 @@ export function TemplatesView({
                 key={tpl.id}
                 tpl={tpl}
                 onOpen={() => setDetail(tpl)}
+                onDuplicate={() => onDuplicate(tpl)}
               />
             ))}
           </div>
@@ -167,6 +177,7 @@ export function TemplatesView({
                   tpl={tpl}
                   onOpen={() => setDetail(tpl)}
                   onEdit={() => onEdit(tpl)}
+                  onDuplicate={() => onDuplicate(tpl)}
                   onDelete={() => onDelete(tpl)}
                 />
               ))
