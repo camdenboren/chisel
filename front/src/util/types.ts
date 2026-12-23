@@ -199,6 +199,7 @@ export interface CreateMesocycleRequest {
   goal: string;
   units: string;
   weeks: number;
+  startedAt?: string;
   sourceTemplate?: string;
   intraJumpPercent?: number;
   interJumpPercent?: number;

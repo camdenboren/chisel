@@ -208,6 +208,20 @@ func (s Settings) IsMaintenanceMuscle(muscle string) bool {
 
 func nowISO() string { return time.Now().UTC().Format(time.RFC3339) }
 
+func normalizeStartDate(value string) string {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return nowISO()
+	}
+	if t, err := time.Parse(time.RFC3339Nano, value); err == nil {
+		return t.UTC().Format(time.RFC3339)
+	}
+	if t, err := time.Parse("2006-01-02", value); err == nil {
+		return t.UTC().Format(time.RFC3339)
+	}
+	return nowISO()
+}
+
 func ex(id, name, muscle, equipment string, base10RM float64, compound bool, secondary ...string) Exercise {
 	repStart, repEnd := 12, 15
 	if compound {

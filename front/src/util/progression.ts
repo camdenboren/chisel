@@ -454,6 +454,11 @@ export function createMesocycleFromDraft(
   const interJumpPercent =
     req.interJumpPercent ?? settings.interJumpPercents[goal] ?? 0;
   const name = req.name.trim() || "Untitled mesocycle";
+  const requestedStart = req.startedAt ? new Date(req.startedAt) : null;
+  const startedAt =
+    requestedStart && !Number.isNaN(requestedStart.getTime())
+      ? req.startedAt!
+      : new Date().toISOString();
   const draftDays: DraftDay[] =
     req.days.length > 0
       ? req.days
@@ -470,7 +475,7 @@ export function createMesocycleFromDraft(
     currentWeek: 1,
     currentDay: 0,
     createdAt: new Date().toISOString(),
-    startedAt: new Date().toISOString(),
+    startedAt,
     status: "active",
     sourceTemplate: req.sourceTemplate,
     intraJumpPercent,

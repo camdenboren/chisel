@@ -9,8 +9,10 @@ import {
   ListChecks,
   ArrowRight,
   Pencil,
+  CalendarDays,
 } from "lucide-react";
 import type { Mesocycle } from "@/util/types";
+import { fromDateInputValue, toDateInputValue } from "@/util/date";
 import { Button } from "@/comp/ui/button";
 import { Badge } from "@/comp/ui/badge";
 import { Input } from "@/comp/ui/input";
@@ -49,6 +51,7 @@ export function MesocyclesView({
   onNext,
   onDelete,
   onRename,
+  onStartDate,
 }: {
   mesocycles: Mesocycle[];
   onOpen: (id: string) => void;
@@ -57,9 +60,13 @@ export function MesocyclesView({
   onNext: (m: Mesocycle) => void;
   onDelete: (m: Mesocycle) => void;
   onRename: (m: Mesocycle, name: string) => void;
+  onStartDate: (m: Mesocycle, startedAt: string) => void;
 }) {
   const [rename, setRename] = React.useState<Mesocycle | null>(null);
   const [renameValue, setRenameValue] = React.useState("");
+  const [startDateTarget, setStartDateTarget] =
+    React.useState<Mesocycle | null>(null);
+  const [startDateValue, setStartDateValue] = React.useState("");
 
   return (
     <div className="space-y-5" data-testid="mesocycles-view">
@@ -118,6 +125,14 @@ export function MesocyclesView({
                   >
                     <Pencil className="size-4" /> Rename
                   </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      setStartDateTarget(m);
+                      setStartDateValue(toDateInputValue(m.startedAt));
+                    }}
+                  >
+                    <CalendarDays className="size-4" /> Change start date
+                  </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => onSummary(m)}>
                     <ListChecks className="size-4" /> Summary
                   </DropdownMenuItem>
@@ -137,6 +152,41 @@ export function MesocyclesView({
           ))}
         </div>
       )}
+      <Dialog
+        open={!!startDateTarget}
+        onOpenChange={(v) => !v && setStartDateTarget(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Change start date</DialogTitle>
+          </DialogHeader>
+          <Input
+            type="date"
+            value={startDateValue}
+            onChange={(e) => setStartDateValue(e.target.value)}
+            data-testid="mesocycle-start-date-input"
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setStartDateTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              data-testid="mesocycle-start-date-save"
+              onClick={() => {
+                if (startDateTarget) {
+                  onStartDate(
+                    startDateTarget,
+                    fromDateInputValue(startDateValue),
+                  );
+                }
+                setStartDateTarget(null);
+              }}
+            >
+              Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog open={!!rename} onOpenChange={(v) => !v && setRename(null)}>
         <DialogContent>
           <DialogHeader>

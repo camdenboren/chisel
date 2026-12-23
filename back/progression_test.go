@@ -466,3 +466,21 @@ func TestProgressionIgnoresCompoundFlag(t *testing.T) {
 		t.Fatalf("moderate progression = base %v reps %d-%d, want 35 / 12-15", compound.Base10RM, compound.RepStart, compound.RepEnd)
 	}
 }
+
+func TestCreateMesocycleStartDate(t *testing.T) {
+	state := DefaultState()
+	m := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name:      "Future",
+		Weeks:     4,
+		StartedAt: "2030-01-15T12:00:00Z",
+		Days: []DraftDay{{
+			Name: "Monday",
+			MuscleGroups: []DraftMuscleGroup{
+				{Muscle: "Chest", ExerciseID: "flat-barbell-bench-press", Sets: 2},
+			},
+		}},
+	}, state)
+	if m.StartedAt != "2030-01-15T12:00:00Z" {
+		t.Fatalf("startedAt = %q, want provided start date", m.StartedAt)
+	}
+}

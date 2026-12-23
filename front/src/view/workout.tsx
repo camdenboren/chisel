@@ -18,6 +18,7 @@ import {
   Flag,
   RotateCcw,
   Weight,
+  CalendarDays,
 } from "lucide-react";
 import type {
   Biofeedback,
@@ -38,6 +39,11 @@ import {
   uid,
 } from "@/util/progression";
 import { deepClone } from "@/util/utils";
+import {
+  fromDateInputValue,
+  programWorkoutDate,
+  toDateInputValue,
+} from "@/util/date";
 import { Button } from "@/comp/ui/button";
 import { Badge } from "@/comp/ui/badge";
 import { Input } from "@/comp/ui/input";
@@ -71,10 +77,13 @@ import {
 } from "@/comp/exercise-dialogs";
 import { FeedbackDialog } from "@/comp/feedback-dialog";
 
-function fmtDate(iso: string, weekIdx: number, dayIdx: number) {
-  const d = new Date(iso || Date.now());
-  if (Number.isNaN(d.getTime())) return "";
-  d.setDate(d.getDate() + weekIdx * 7 + dayIdx);
+function fmtDate(
+  iso: string,
+  weekIdx: number,
+  dayName: string,
+  fallbackDayIdx: number,
+) {
+  const d = programWorkoutDate(iso, weekIdx, dayName, fallbackDayIdx);
   return d
     .toLocaleDateString(undefined, {
       month: "short",
@@ -162,6 +171,10 @@ export function WorkoutView({
   const [notesDraft, setNotesDraft] = React.useState("");
   const [renameOpen, setRenameOpen] = React.useState(false);
   const [renameDraft, setRenameDraft] = React.useState(meso.name);
+  const [startDateOpen, setStartDateOpen] = React.useState(false);
+  const [startDateDraft, setStartDateDraft] = React.useState(() =>
+    toDateInputValue(meso.startedAt),
+  );
   const [relabelOpen, setRelabelOpen] = React.useState(false);
   const [relabelDraft, setRelabelDraft] = React.useState("");
   const [progressOpen, setProgressOpen] = React.useState(false);
@@ -490,7 +503,7 @@ export function WorkoutView({
               </span>
             </h1>
             <Badge variant="success">
-              {fmtDate(meso.startedAt, weekIdx, dayIdx)}
+              {fmtDate(meso.startedAt, weekIdx, day.name, dayIdx)}
             </Badge>
           </div>
         </div>
@@ -555,6 +568,14 @@ export function WorkoutView({
                 }}
               >
                 <Pencil className="size-4" /> Rename
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => {
+                  setStartDateDraft(toDateInputValue(meso.startedAt));
+                  setStartDateOpen(true);
+                }}
+              >
+                <CalendarDays className="size-4" /> Change start date
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setProgressOpen(true)}>
                 <TrendingUp className="size-4" /> Progressions
@@ -1021,6 +1042,36 @@ export function WorkoutView({
               }}
             >
               Save notes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={startDateOpen} onOpenChange={setStartDateOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Change start date</DialogTitle>
+          </DialogHeader>
+          <Input
+            type="date"
+            value={startDateDraft}
+            onChange={(e) => setStartDateDraft(e.target.value)}
+            data-testid="mesocycle-start-date-input"
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setStartDateOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              data-testid="mesocycle-start-date-save"
+              onClick={() => {
+                updateMeso((m) => {
+                  m.startedAt = fromDateInputValue(startDateDraft);
+                }, true);
+                setStartDateOpen(false);
+              }}
+            >
+              Save
             </Button>
           </DialogFooter>
         </DialogContent>

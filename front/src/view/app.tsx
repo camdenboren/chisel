@@ -755,6 +755,9 @@ export default function App() {
         onNext={handleNextMeso}
         onDelete={handleDeleteMeso}
         onRename={(m, name) => updateMesocycle({ ...m, name }, true)}
+        onStartDate={(m, startedAt) =>
+          updateMesocycle({ ...m, startedAt }, true)
+        }
       />
     );
   } else if (view === "templates") {
