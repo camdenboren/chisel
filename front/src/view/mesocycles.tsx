@@ -10,6 +10,7 @@ import {
   ArrowRight,
   Pencil,
   CalendarDays,
+  RotateCcw,
 } from "lucide-react";
 import type { Mesocycle } from "@/util/types";
 import { fromDateInputValue, toDateInputValue } from "@/util/date";
@@ -52,6 +53,7 @@ export function MesocyclesView({
   onDelete,
   onRename,
   onStartDate,
+  onReset,
 }: {
   mesocycles: Mesocycle[];
   onOpen: (id: string) => void;
@@ -61,6 +63,7 @@ export function MesocyclesView({
   onDelete: (m: Mesocycle) => void;
   onRename: (m: Mesocycle, name: string) => void;
   onStartDate: (m: Mesocycle, startedAt: string) => void;
+  onReset: (m: Mesocycle) => void;
 }) {
   const [rename, setRename] = React.useState<Mesocycle | null>(null);
   const [renameValue, setRenameValue] = React.useState("");
@@ -138,6 +141,12 @@ export function MesocyclesView({
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => onNext(m)}>
                     <ArrowRight className="size-4" /> Generate next meso
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => onReset(m)}
+                    data-testid="mesocycle-reset"
+                  >
+                    <RotateCcw className="size-4" /> Reset mesocycle
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem

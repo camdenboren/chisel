@@ -7,9 +7,11 @@ import type {
   DraftDay,
   Exercise,
   ExerciseWeek,
+  MesoDay,
   MesoExercise,
   Mesocycle,
   RIRRange,
+  SetLog,
   Settings,
   State,
 } from "./types.ts";
@@ -609,6 +611,39 @@ function deloadTargetReps(
   const effectiveLast = effectiveSetReps(prevWeek, si, repDrop, prevFirstReps);
   const week1Delta = week1Effective - perSetReps(plannedFirstWeek, si, repDrop);
   return Math.max(1, baseline + effectiveLast - plannedLast - week1Delta);
+}
+
+function resetSetLog(set: SetLog): void {
+  set.done = false;
+  set.weight = set.targetWeight;
+  set.reps = set.targetReps;
+  if (typeof set.targetRir === "number") set.rir = set.targetRir;
+  set.ignoreForProgression = false;
+}
+
+export function resetExerciseWeek(ex: MesoExercise, weekIdx: number): void {
+  const week = ex.weeks[weekIdx];
+  if (!week) return;
+  for (const set of week.sets) resetSetLog(set);
+  delete week.feedback;
+  week.recommendedSets = 0;
+}
+
+export function resetExercise(ex: MesoExercise): void {
+  for (let wi = 0; wi < ex.weeks.length; wi++) resetExerciseWeek(ex, wi);
+}
+
+export function resetDayWeek(day: MesoDay, weekIdx: number): void {
+  for (const ex of day.exercises) resetExerciseWeek(ex, weekIdx);
+}
+
+export function resetMesocycle(m: Mesocycle): void {
+  for (const day of m.days) {
+    for (const ex of day.exercises) resetExercise(ex);
+  }
+  m.currentWeek = 1;
+  m.currentDay = 0;
+  m.status = "active";
 }
 
 export function hydrateTargets(m: Mesocycle, settingsInput: Settings): void {

@@ -27,6 +27,7 @@ import {
   nextMesocycle,
   normalizeSettings,
   normalizeState,
+  resetMesocycle,
   uid,
 } from "@/util/progression";
 import { Button } from "@/comp/ui/button";
@@ -48,6 +49,7 @@ import { SummaryDialog } from "@/comp/summary-dialog";
 import { BuilderView } from "@/view/builder";
 import { Logo } from "@/comp/logo";
 import { templateToDraftDays } from "@/util/templates";
+import { deepClone } from "@/util/utils";
 
 function GitHubIcon({ className }: { className?: string }) {
   return (
@@ -794,6 +796,12 @@ export default function App() {
         onStartDate={(m, startedAt) =>
           updateMesocycle({ ...m, startedAt }, true)
         }
+        onReset={(m) => {
+          const next = deepClone(m);
+          resetMesocycle(next);
+          updateMesocycle(next, true);
+          showToast("Mesocycle reset");
+        }}
       />
     );
   } else if (view === "templates") {

@@ -11,6 +11,9 @@ import {
   inferIntensity,
   nextMesocycle,
   normalizeSettings,
+  resetDayWeek,
+  resetExerciseWeek,
+  resetMesocycle,
   targetRIR,
   targetReps,
   targetWeight,
@@ -178,4 +181,72 @@ test("nextMesocycle golden vectors", () => {
     summarizeNext(nextMesocycle(m, settings)),
     fixture.next.want,
   );
+});
+
+test("reset helpers clear set logs, feedback, and mesocycle progress", () => {
+  const m = structuredClone(fixture.hydrate.mesocycle) as Mesocycle;
+  const settings = normalizeSettings(fixture.hydrate.settings as Settings);
+  hydrateTargets(m, settings);
+  m.days.forEach((day) => {
+    day.exercises.forEach((ex) => {
+      ex.weeks.forEach((week) => {
+        week.feedback = { joint: 4, soreness: 4, pump: 4, volume: 4 };
+        week.recommendedSets = 1;
+        for (const set of week.sets) {
+          set.done = true;
+          set.weight = (set.targetWeight || 0) + 50;
+          set.reps = (set.targetReps || 0) + 4;
+          set.ignoreForProgression = true;
+        }
+      });
+    });
+  });
+
+  const day = m.days[0];
+  const ex = day.exercises[0];
+  const other = day.exercises[1];
+  const week1 = ex.weeks[0];
+  const week2 = ex.weeks[1];
+  const beforeWeek2Weight = week2.sets[0].weight;
+
+  resetExerciseWeek(ex, 0);
+  assert.equal(ex.weeks[0].feedback, undefined);
+  assert.equal(ex.weeks[0].recommendedSets, 0);
+  for (const set of week1.sets) {
+    assert.equal(set.done, false);
+    assert.equal(set.weight, set.targetWeight);
+    assert.equal(set.reps, set.targetReps);
+    assert.equal(set.ignoreForProgression, false);
+  }
+  assert.notEqual(week2.feedback, undefined);
+  assert.equal(week2.sets[0].weight, beforeWeek2Weight);
+
+  resetDayWeek(day, 1);
+  for (const item of day.exercises) {
+    assert.equal(item.weeks[1].feedback, undefined);
+    assert.equal(item.weeks[1].recommendedSets, 0);
+  }
+  if (other) assert.notEqual(other.weeks[0].feedback, undefined);
+
+  m.currentWeek = 3;
+  m.currentDay = 1;
+  m.status = "completed";
+  resetMesocycle(m);
+  assert.equal(m.currentWeek, 1);
+  assert.equal(m.currentDay, 0);
+  assert.equal(m.status, "active");
+  for (const d of m.days) {
+    for (const item of d.exercises) {
+      for (const week of item.weeks) {
+        assert.equal(week.feedback, undefined);
+        assert.equal(week.recommendedSets, 0);
+        for (const set of week.sets) {
+          assert.equal(set.done, false);
+          assert.equal(set.weight, set.targetWeight);
+          assert.equal(set.reps, set.targetReps);
+          assert.equal(set.ignoreForProgression, false);
+        }
+      }
+    }
+  }
 });

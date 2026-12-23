@@ -37,6 +37,9 @@ import {
   inferIntensity,
   isMaintenanceExercise,
   muscleSessionFeedbackParts,
+  resetDayWeek,
+  resetExerciseWeek,
+  resetMesocycle,
   targetWeight,
   targetWeightMultiplier,
   uid,
@@ -662,15 +665,24 @@ export function WorkoutView({
     updateMeso((m) => {
       const d = m.days[dayIdx];
       if (!d) return;
-      for (const ex of d.exercises) {
-        const week = getWeek(ex, weekIdx);
-        for (const s of week.sets) {
-          s.done = false;
-          s.weight = s.targetWeight;
-          s.reps = s.targetReps;
-        }
-      }
+      resetDayWeek(d, weekIdx);
     }, true);
+  }
+
+  function resetExerciseAt(ei: number) {
+    updateMeso((m) => {
+      const ex = m.days[dayIdx]?.exercises[ei];
+      if (!ex) return;
+      resetExerciseWeek(ex, weekIdx);
+    }, true);
+  }
+
+  function resetMeso() {
+    updateMeso((m) => {
+      resetMesocycle(m);
+    }, true);
+    setWeekIdx(0);
+    setDayIdx(0);
   }
 
   const doneSets = day
@@ -846,6 +858,12 @@ export function WorkoutView({
               >
                 <Flag className="size-4" /> End
               </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={resetMeso}
+                data-testid="reset-mesocycle"
+              >
+                <RotateCcw className="size-4" /> Reset mesocycle
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuLabel>Workout</DropdownMenuLabel>
               <DropdownMenuItem
@@ -871,7 +889,10 @@ export function WorkoutView({
               <DropdownMenuItem onSelect={() => setPickerOpen(true)}>
                 <Weight className="size-4" /> Bodyweight
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={resetCurrentDay}>
+              <DropdownMenuItem
+                onSelect={resetCurrentDay}
+                data-testid="reset-workout"
+              >
                 <RotateCcw className="size-4" /> Reset
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={goNext}>
@@ -1068,6 +1089,13 @@ export function WorkoutView({
                       >
                         <Dumbbell className="size-4" /> Duplicate
                       </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() => resetExerciseAt(ei)}
+                        data-testid={`reset-exercise-${ei}`}
+                      >
+                        <RotateCcw className="size-4" /> Reset exercise
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
                       <DropdownMenuItem
                         variant="destructive"
                         onSelect={() =>
