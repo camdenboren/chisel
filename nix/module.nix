@@ -14,6 +14,9 @@ let
   defaultGroup = "chisel";
   dataDir = "/var/lib/chisel";
   cfg = config.services.chisel;
+  cli = pkgs.writeShellScriptBin "chisel" ''
+    exec ${lib.escapeShellArg "${cfg.package}/bin/chisel"} --dir=${lib.escapeShellArg dataDir} "$@"
+  '';
 in
 {
   options.services.chisel = {
@@ -73,6 +76,8 @@ in
     };
 
     networking.firewall.allowedTCPPorts = lib.mkIf cfg.openFirewall [ cfg.port ];
+
+    environment.systemPackages = [ cli ];
 
     systemd.tmpfiles.rules = [
       "d ${dataDir} 0750 ${cfg.user} ${cfg.group} -"

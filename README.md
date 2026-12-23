@@ -128,7 +128,8 @@ Security defaults: same-origin CORS (pass `--origins` for a separate frontend or
 All state lives in `--dir`. Create a PocketBase admin for `/_/` with:
 
 ```bash
-chisel superuser upsert admin@example.com 'a-strong-password'
+sudo -u chisel /usr/local/bin/chisel superuser upsert \
+  admin@example.com 'a-strong-password' --dir=/var/lib/chisel
 ```
 
 ### Docker
@@ -159,7 +160,13 @@ services.chisel = {
 };
 ```
 
-The module runs as the `chisel` user and stores data in `/var/lib/chisel`.
+The module runs as the `chisel` user and stores data in `/var/lib/chisel`. It also
+puts a `chisel` CLI wrapper on `PATH` that defaults `--dir` to `/var/lib/chisel`,
+so you can create a PocketBase admin for `/_/` with:
+
+```bash
+sudo -u chisel chisel superuser upsert admin@example.com 'a-strong-password'
+```
 
 ## Backup & restore
 

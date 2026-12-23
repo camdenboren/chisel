@@ -34,5 +34,14 @@ pkgs.testers.runNixOSTest {
       "stat -c '%U:%G:%a' /var/lib/chisel"
     ).strip()
     assert data_owner_mode == "chisel:chisel:750", data_owner_mode
+
+    machine.succeed(
+      "runuser -u chisel -- /run/current-system/sw/bin/chisel "
+      "superuser upsert admin@example.com test-password-123"
+    )
+    db_owner = machine.succeed(
+      "stat -c '%U' /var/lib/chisel/data.db"
+    ).strip()
+    assert db_owner == "chisel", db_owner
   '';
 }
