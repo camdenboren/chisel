@@ -91,8 +91,6 @@ export function CustomExercisesView({
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean),
-      repStart: Number(form.repStart) || 12,
-      repEnd: Number(form.repEnd) || 15,
       base10rm: Number(form.base10rm) || 0,
       weightIncrement: Number(form.weightIncrement) || 5,
     };
@@ -191,7 +189,7 @@ export function CustomExercisesView({
               {editing ? "Edit custom exercise" : "New custom exercise"}
             </DialogTitle>
             <DialogDescription>
-              Rep range and 10RM drive automatic intensity, weekly targets, and
+              10RM and increment drive automatic intensity, weekly targets, and
               mesocycle-to-mesocycle progression.
             </DialogDescription>
           </DialogHeader>
@@ -242,27 +240,7 @@ export function CustomExercisesView({
                 placeholder="Triceps, Shoulders"
               />
             </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="space-y-1.5">
-                <Label>Rep start</Label>
-                <Input
-                  type="number"
-                  value={form.repStart ?? 12}
-                  onChange={(e) =>
-                    setForm({ ...form, repStart: Number(e.target.value) })
-                  }
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Rep end</Label>
-                <Input
-                  type="number"
-                  value={form.repEnd ?? 15}
-                  onChange={(e) =>
-                    setForm({ ...form, repEnd: Number(e.target.value) })
-                  }
-                />
-              </div>
+            <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label>10RM (lb)</Label>
                 <Input
@@ -292,22 +270,7 @@ export function CustomExercisesView({
             <label className="flex items-center gap-2 text-sm">
               <Checkbox
                 checked={!!form.isCompound}
-                onCheckedChange={(v) => {
-                  const compound = !!v;
-                  const next = { ...form, isCompound: compound };
-                  if (compound && form.repStart === 12 && form.repEnd === 15) {
-                    next.repStart = 6;
-                    next.repEnd = 9;
-                  } else if (
-                    !compound &&
-                    form.repStart === 6 &&
-                    form.repEnd === 9
-                  ) {
-                    next.repStart = 12;
-                    next.repEnd = 15;
-                  }
-                  setForm(next);
-                }}
+                onCheckedChange={(v) => setForm({ ...form, isCompound: !!v })}
               />
               Compound movement (heavier load progression)
             </label>

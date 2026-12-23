@@ -238,7 +238,7 @@ export function FeedbackDialog({
                   Soreness and joint pain finalize the biofeedback for your last{" "}
                   {muscle.toLowerCase()} workout. Setting all four indicators
                   produces a recommendation for that previous workout's future
-                  weeks, never the session you already completed.
+                  weeks.
                 </p>
               </div>
               {recoveryGroups.map(renderGroup)}
@@ -255,7 +255,7 @@ export function FeedbackDialog({
                       <div className="text-xs text-muted-foreground">
                         Based on the previous {muscle.toLowerCase()} workout's
                         pump/volume plus the soreness/joint above. Applying only
-                        changes its future weeks, not the completed workout.
+                        changes its future weeks.
                       </div>
                     </div>
                     <Badge
@@ -305,8 +305,7 @@ export function FeedbackDialog({
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
                   Pump and volume describe today's {muscle.toLowerCase()}{" "}
-                  session. They adjust this workout's sets for later weeks,
-                  never the workout you are logging right now.
+                  session. They adjust this workout's sets for later weeks.
                 </p>
               </div>
               {currentGroups.map(renderGroup)}

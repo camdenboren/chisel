@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import * as React from "react";
-import { Plus, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import type { Template } from "@/util/types";
 import { Button } from "@/comp/ui/button";
 import { Badge } from "@/comp/ui/badge";
@@ -12,11 +12,13 @@ export function PlanView({
   builtinTemplates,
   savedTemplates,
   onUseTemplate,
+  onFindTemplate,
   onBuildScratch,
 }: {
   builtinTemplates: Template[];
   savedTemplates: Template[];
   onUseTemplate: (tpl: Template) => void;
+  onFindTemplate: () => void;
   onBuildScratch: () => void;
 }) {
   const [detail, setDetail] = React.useState<Template | null>(null);
@@ -28,11 +30,8 @@ export function PlanView({
       <div className="space-y-2">
         <Button
           className="w-full"
-          onClick={() =>
-            document
-              .getElementById("featured-templates")
-              ?.scrollIntoView({ behavior: "smooth" })
-          }
+          onClick={onFindTemplate}
+          data-testid="find-template-button"
         >
           Find a template
         </Button>
@@ -85,21 +84,26 @@ export function PlanView({
             from the Templates page.
           </p>
         ) : (
-          <div className="divide-y">
+          <div className="grid gap-4 sm:grid-cols-2">
             {savedTemplates.map((tpl) => (
               <button
                 key={tpl.id}
                 type="button"
-                className="flex w-full items-center justify-between gap-2 py-3 text-left hover:bg-accent/50"
+                className="space-y-1 rounded-lg p-2 text-left transition-colors hover:bg-accent"
                 onClick={() => setDetail(tpl)}
               >
-                <span>
-                  <span className="block text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                    {tpl.category}
-                  </span>
-                  <span className="block font-medium">{tpl.name}</span>
-                </span>
-                <Plus className="size-4 text-muted-foreground" />
+                <div className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                  {tpl.category}
+                </div>
+                <div className="flex items-center gap-2 font-medium">
+                  <Sparkles className="size-3.5 text-primary" /> {tpl.name}
+                </div>
+                <div className="flex gap-1.5 pt-1">
+                  <Badge variant="muted">{tpl.daysPerWeek}/WEEK</Badge>
+                  <Badge variant="muted">
+                    {(tpl.sex || "All").toUpperCase()}
+                  </Badge>
+                </div>
               </button>
             ))}
           </div>
