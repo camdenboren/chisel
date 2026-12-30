@@ -500,7 +500,10 @@ describe("Chisel golden paths", () => {
     cy.get('[data-testid="reps-input"]').eq(1).blur();
     cy.contains("Update future progressions").click();
     cy.get('button[aria-label="Next workout"]').click();
-    cy.get('[data-testid="reps-input"]').eq(1).should("have.value", "6");
+    // Heavy compounds progress reps every week, so the edited 6 carries
+    // through the +1 planned increment; set 1 keeps its own independent path.
+    cy.get('[data-testid="reps-input"]').eq(1).should("have.value", "7");
+    cy.get('[data-testid="reps-input"]').eq(0).should("have.value", "9");
   });
 
   it("uses intensity-tier double progression and light rep resets", () => {
