@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import * as React from "react";
-import { Plus, MoreVertical, Pencil, Trash2 } from "lucide-react";
+import { Plus, MoreVertical, Pencil, Trash2, Copy } from "lucide-react";
 import type { Exercise } from "@/util/types";
 import { MUSCLE_GROUPS } from "@/util/types";
 import { Button } from "@/comp/ui/button";
@@ -32,6 +32,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/comp/ui/dropdown-menu";
+import { FilterChip, FilterGroup } from "@/comp/filters";
+import { ExerciseDetailDialog } from "@/comp/exercise-dialogs";
 
 const emptyExercise = (): Partial<Exercise> => ({
   name: "",
@@ -46,23 +48,142 @@ const emptyExercise = (): Partial<Exercise> => ({
   notes: "",
 });
 
-export function CustomExercisesView({
-  exercises,
+function ExerciseCard({
+  ex,
+  builtIn,
+  onOpen,
+  onEdit,
+  onDuplicate,
+  onDelete,
+}: {
+  ex: Exercise;
+  builtIn: boolean;
+  onOpen: () => void;
+  onEdit?: () => void;
+  onDuplicate?: () => void;
+  onDelete?: () => void;
+}) {
+  return (
+    <div
+      className="flex items-start justify-between gap-3 border-b p-4 last:border-b-0"
+      data-testid="exercise-card"
+    >
+      <button
+        type="button"
+        className="min-w-0 flex-1 text-left"
+        onClick={onOpen}
+      >
+        <div className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+          {ex.muscle}
+        </div>
+        <div className="truncate font-medium">{ex.name}</div>
+        <div className="mt-1 flex flex-wrap gap-1.5">
+          <Badge variant="muted">{ex.equipment}</Badge>
+          <Badge variant="outline">
+            {ex.isCompound ? "Compound" : "Isolation"}
+          </Badge>
+          <Badge variant="outline">{builtIn ? "Built-in" : "Saved"}</Badge>
+        </div>
+      </button>
+      {(onEdit || onDuplicate || onDelete) && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`${ex.name} actions`}
+            >
+              <MoreVertical className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {onEdit && (
+              <DropdownMenuItem onSelect={onEdit}>
+                <Pencil className="size-4" /> Edit
+              </DropdownMenuItem>
+            )}
+            {onDuplicate && (
+              <DropdownMenuItem onSelect={onDuplicate}>
+                <Copy className="size-4" /> Create new from exercise
+              </DropdownMenuItem>
+            )}
+            {onDelete && (
+              <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+                <Trash2 className="size-4" /> Delete
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </div>
+  );
+}
+
+export function ExercisesView({
+  builtinExercises,
+  customExercises,
   onCreate,
   onUpdate,
   onDelete,
 }: {
-  exercises: Exercise[];
+  builtinExercises: Exercise[];
+  customExercises: Exercise[];
   onCreate: (ex: Partial<Exercise>) => Promise<void>;
   onUpdate: (id: string, ex: Partial<Exercise>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
 }) {
+  const [muscle, setMuscle] = React.useState("All");
+  const [equipment, setEquipment] = React.useState("All");
+  const [type, setType] = React.useState<"all" | "builtin" | "saved">("all");
+  const [detail, setDetail] = React.useState<Exercise | null>(null);
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<Exercise | null>(null);
   const [form, setForm] = React.useState<Partial<Exercise>>(emptyExercise());
   const [secondary, setSecondary] = React.useState("");
   const [error, setError] = React.useState("");
   const [busy, setBusy] = React.useState(false);
+
+  const allExercises = React.useMemo(() => {
+    const seen = new Set<string>();
+    return [
+      ...builtinExercises.map((ex) => ({ ex, builtIn: true })),
+      ...customExercises.map((ex) => ({ ex, builtIn: false })),
+    ].filter(({ ex }) => {
+      if (seen.has(ex.id)) return false;
+      seen.add(ex.id);
+      return true;
+    });
+  }, [builtinExercises, customExercises]);
+
+  const muscleOptions = React.useMemo(() => {
+    const extra = allExercises
+      .map(({ ex }) => ex.muscle)
+      .filter((m) => m && !MUSCLE_GROUPS.includes(m));
+    return Array.from(new Set([...MUSCLE_GROUPS, ...extra]));
+  }, [allExercises]);
+
+  const equipmentOptions = React.useMemo(() => {
+    const options = Array.from(
+      new Set(allExercises.map(({ ex }) => ex.equipment).filter(Boolean)),
+    );
+    // options is a fresh array from Array.from, so sorting it is safe.
+    // oxlint-disable-next-line unicorn/no-array-sort
+    return options.sort((a, b) => a.localeCompare(b));
+  }, [allExercises]);
+
+  const filteredExercises = allExercises.filter(({ ex, builtIn }) => {
+    if (muscle !== "All" && ex.muscle !== muscle) return false;
+    if (equipment !== "All" && ex.equipment !== equipment) return false;
+    if (type === "builtin" && !builtIn) return false;
+    if (type === "saved" && builtIn) return false;
+    return true;
+  });
+
+  function clearFilters() {
+    setMuscle("All");
+    setEquipment("All");
+    setType("all");
+  }
 
   function openNew() {
     setEditing(null);
@@ -74,6 +195,25 @@ export function CustomExercisesView({
   function openEdit(ex: Exercise) {
     setEditing(ex);
     setForm({ ...ex });
+    setSecondary((ex.secondaryMuscles || []).join(", "));
+    setError("");
+    setDialogOpen(true);
+  }
+  function openCreateFrom(ex: Exercise) {
+    setEditing(null);
+    setForm({
+      name: `${ex.name} (copy)`,
+      muscle: ex.muscle,
+      equipment: ex.equipment,
+      secondaryMuscles: ex.secondaryMuscles || [],
+      videoUrl: ex.videoUrl,
+      notes: ex.notes,
+      repStart: ex.repStart,
+      repEnd: ex.repEnd,
+      base10rm: ex.base10rm,
+      weightIncrement: ex.weightIncrement,
+      isCompound: ex.isCompound,
+    });
     setSecondary((ex.secondaryMuscles || []).join(", "));
     setError("");
     setDialogOpen(true);
@@ -126,61 +266,102 @@ export function CustomExercisesView({
           <Plus className="size-4" /> New
         </Button>
       </div>
-      {exercises.length === 0 ? (
-        <div className="rounded-xl border border-dashed p-10 text-center">
-          <p className="mb-3 text-muted-foreground">
-            Create custom exercises for machines or movements unique to your
-            gym.
-          </p>
-          <Button onClick={openNew}>Add custom exercise</Button>
+      <div className="space-y-3 rounded-xl border bg-card p-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold">Filters</h2>
+          <button
+            type="button"
+            className="text-xs font-medium text-muted-foreground"
+            onClick={clearFilters}
+            data-testid="clear-exercise-filters"
+          >
+            CLEAR
+          </button>
         </div>
-      ) : (
-        <div className="divide-y rounded-xl border bg-card">
-          {exercises.map((ex) => (
-            <div
-              key={ex.id}
-              className="flex items-center gap-3 p-4"
-              data-testid="custom-exercise-row"
+        <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+          <FilterGroup label="Muscle group">
+            <FilterChip
+              active={muscle === "All"}
+              onClick={() => setMuscle("All")}
+              testId="filter-muscle-all"
             >
-              <div className="min-w-0 flex-1">
-                <div className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                  {ex.muscle}
-                </div>
-                <div className="truncate font-medium">{ex.name}</div>
-                <div className="text-xs text-muted-foreground">
-                  {ex.equipment} · {ex.repStart}-{ex.repEnd} reps · 10RM{" "}
-                  {ex.base10rm} lb · +{ex.weightIncrement} lb
-                </div>
-              </div>
-              <Badge variant="outline">
-                {ex.isCompound ? "Compound" : "Isolation"}
-              </Badge>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`${ex.name} actions`}
-                  >
-                    <MoreVertical className="size-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => openEdit(ex)}>
-                    <Pencil className="size-4" /> Edit
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onSelect={() => onDelete(ex.id)}
-                  >
-                    <Trash2 className="size-4" /> Delete
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          ))}
+              ALL
+            </FilterChip>
+            {muscleOptions.map((m) => (
+              <FilterChip
+                key={m}
+                active={muscle === m}
+                onClick={() => setMuscle(m)}
+                testId={`filter-muscle-${m.toLowerCase()}`}
+              >
+                {m.toUpperCase()}
+              </FilterChip>
+            ))}
+          </FilterGroup>
+          <FilterGroup label="Equipment">
+            <FilterChip
+              active={equipment === "All"}
+              onClick={() => setEquipment("All")}
+              testId="filter-equipment-all"
+            >
+              ALL
+            </FilterChip>
+            {equipmentOptions.map((eq) => (
+              <FilterChip
+                key={eq}
+                active={equipment === eq}
+                onClick={() => setEquipment(eq)}
+                testId={`filter-equipment-${eq.toLowerCase().replace(/\s+/g, "-")}`}
+              >
+                {eq.toUpperCase()}
+              </FilterChip>
+            ))}
+          </FilterGroup>
+          <FilterGroup label="Type">
+            {(
+              [
+                ["all", "ALL"],
+                ["builtin", "BUILT-IN"],
+                ["saved", "SAVED"],
+              ] as const
+            ).map(([value, label]) => (
+              <FilterChip
+                key={value}
+                active={type === value}
+                onClick={() => setType(value)}
+                testId={`filter-exercise-type-${value}`}
+              >
+                {label}
+              </FilterChip>
+            ))}
+          </FilterGroup>
         </div>
-      )}
+      </div>
+      <div className="rounded-xl border bg-card" data-testid="exercises-list">
+        {filteredExercises.length === 0 ? (
+          <div className="p-8 text-center text-sm text-muted-foreground">
+            No exercises match your filters.
+          </div>
+        ) : (
+          filteredExercises.map(({ ex, builtIn }) => (
+            <ExerciseCard
+              key={ex.id}
+              ex={ex}
+              builtIn={builtIn}
+              onOpen={() => setDetail(ex)}
+              onEdit={builtIn ? undefined : () => openEdit(ex)}
+              onDuplicate={() => openCreateFrom(ex)}
+              onDelete={builtIn ? undefined : () => onDelete(ex.id)}
+            />
+          ))
+        )}
+      </div>
+
+      <ExerciseDetailDialog
+        exercise={detail}
+        open={!!detail}
+        onOpenChange={(v) => !v && setDetail(null)}
+      />
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-lg">

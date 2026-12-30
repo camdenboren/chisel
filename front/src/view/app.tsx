@@ -42,7 +42,7 @@ import { AuthView } from "@/view/auth";
 import { WorkoutView } from "@/view/workout";
 import { MesocyclesView } from "@/view/mesocycles";
 import { TemplatesView } from "@/view/templates";
-import { CustomExercisesView } from "@/view/custom-exercises";
+import { ExercisesView } from "@/view/exercises";
 import { PlanView } from "@/view/plan";
 import { SettingsView } from "@/view/settings";
 import { SummaryDialog } from "@/comp/summary-dialog";
@@ -875,8 +875,9 @@ export default function App() {
     );
   } else if (view === "custom") {
     content = (
-      <CustomExercisesView
-        exercises={state.customExercises}
+      <ExercisesView
+        builtinExercises={library}
+        customExercises={state.customExercises}
         onCreate={createCustomExercise}
         onUpdate={updateCustomExercise}
         onDelete={deleteCustomExercise}
