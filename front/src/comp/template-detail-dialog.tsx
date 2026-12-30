@@ -80,10 +80,6 @@ export function TemplateDetailDialog({
             </TabsContent>
           ))}
         </Tabs>
-        <p className="text-xs text-muted-foreground">
-          Primary muscle groups progress based on feedback. Secondary muscle
-          groups are maintained or progressed slightly.
-        </p>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Close

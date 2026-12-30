@@ -566,6 +566,60 @@ func buildBuiltinTemplates() []Template {
 			mg("Abs", false, "hanging-leg-raise", 2),
 		}
 	}
+	ppl4PushA := func() []TemplateMuscleGroup {
+		return []TemplateMuscleGroup{
+			mg("Chest", false, "flat-barbell-bench-press", 2),
+			mg("Triceps", false, "pushdown", 2),
+			mg("Shoulders", false, "seated-barbell-overhead-press", 2),
+		}
+	}
+	ppl4PullA := func() []TemplateMuscleGroup {
+		return []TemplateMuscleGroup{
+			mg("Back", false, "pull-up", 2),
+			mg("Biceps", false, "barbell-curl", 2),
+			mg("Forearms", false, "dumbbell-wrist-curl", 2),
+		}
+	}
+	ppl4LegsA := func() []TemplateMuscleGroup {
+		return []TemplateMuscleGroup{
+			mg("Hamstrings", false, "rdl", 2),
+			mg("Glutes", false, "romanian-split-squat", 2),
+			mg("Quads", false, "leg-press", 2),
+			mg("Calves", false, "calf-machine", 2),
+		}
+	}
+	ppl4PushB := func() []TemplateMuscleGroup {
+		return []TemplateMuscleGroup{
+			mg("Chest", false, "incline-dumbbell-bench-press", 2),
+			mg("Shoulders", false, "dumbbell-lateral-raise", 2),
+			mg("Triceps", false, "overhead-triceps-extension", 2),
+		}
+	}
+	ppl4PullB := func() []TemplateMuscleGroup {
+		return []TemplateMuscleGroup{
+			mg("Back", false, "barbell-row", 2),
+			mg("Biceps", false, "incline-dumbbell-curl", 2),
+			mg("Forearms", false, "barbell-wrist-curl", 2),
+		}
+	}
+	ppl4LegsB := func() []TemplateMuscleGroup {
+		return []TemplateMuscleGroup{
+			mg("Quads", false, "barbell-back-squat", 2),
+			mg("Glutes", false, "hip-thrust", 2),
+			mg("Hamstrings", false, "seated-leg-curl", 2),
+			mg("Calves", false, "standing-bodyweight-calf-raises", 2),
+		}
+	}
+	// Four training days, six workouts: push + pull paired on Monday and
+	// Thursday, legs alone on Tuesday and Friday.
+	ppl4 := []TemplateDay{
+		{ID: "day-monday-push", Name: "Monday", Label: "Push A", MuscleGroups: ppl4PushA()},
+		{ID: "day-monday-pull", Name: "Monday", Label: "Pull A", MuscleGroups: ppl4PullA()},
+		{ID: "day-tuesday-legs", Name: "Tuesday", Label: "Legs A", MuscleGroups: ppl4LegsA()},
+		{ID: "day-thursday-pull", Name: "Thursday", Label: "Pull B", MuscleGroups: ppl4PullB()},
+		{ID: "day-thursday-push", Name: "Thursday", Label: "Push B", MuscleGroups: ppl4PushB()},
+		{ID: "day-friday-legs", Name: "Friday", Label: "Legs B", MuscleGroups: ppl4LegsB()},
+	}
 	upperLower4 := func(i int) []TemplateMuscleGroup {
 		return []func() []TemplateMuscleGroup{upperA, lowerA, upperB, lowerB}[i%4]()
 	}
@@ -603,9 +657,23 @@ func buildBuiltinTemplates() []Template {
 			Workouts:    makeDays(days, builder, labels),
 		}
 	}
+	tplFixed := func(id, name, category, sex string, desc string, workouts []TemplateDay) Template {
+		return Template{
+			ID:          id,
+			Name:        name,
+			Category:    category,
+			Sex:         sex,
+			DaysPerWeek: countTrainingDays(workouts, func(d TemplateDay) string { return d.Name }),
+			Weeks:       5,
+			Description: desc,
+			BuiltIn:     true,
+			Workouts:    workouts,
+		}
+	}
 	return []Template{
 		tpl("upper-lower-4", "Upper / Lower 4-Day", "Upper / Lower", "All", 4, "Balanced four-day upper/lower split.", upperLower4, []string{"Upper A", "Lower A", "Upper B", "Lower B"}),
 		tpl("ppl-6", "Push / Pull / Legs 6-Day", "Push / Pull / Legs", "All", 6, "High-frequency six-day push/pull/legs split.", ppl6, []string{"Push A", "Pull A", "Legs A", "Push B", "Pull B", "Legs B"}),
+		tplFixed("ppl-4", "Push / Pull / Legs 4-Day", "Push / Pull / Legs", "All", "Four-day split pairing push and pull on Monday and Thursday, with legs on Tuesday and Friday.", ppl4),
 		tpl("full-body-2", "Full Body 2-Day", "Full Body", "All", 2, "Two-day full-body split.", fullBody2, []string{"Full Body A", "Full Body B"}),
 		tpl("full-body-3", "Full Body 3-Day", "Full Body", "All", 3, "Three-day full-body split.", fullBody3, []string{"Full Body A", "Full Body B", "Full Body C"}),
 		tpl("upper-body-emphasis-4-male", "Upper Body Emphasis 4-Day", "Upper Body", "Male", 4, "Four-day upper-body focused template.", upperEmphasis4, []string{"Upper A", "Upper B", "Upper A", "Upper B"}),
