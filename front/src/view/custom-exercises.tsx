@@ -121,7 +121,7 @@ export function CustomExercisesView({
   return (
     <div className="space-y-5" data-testid="custom-exercises-view">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold sm:text-3xl">Custom exercises</h1>
+        <h1 className="text-2xl font-bold sm:text-3xl">Exercises</h1>
         <Button onClick={openNew} data-testid="new-custom-exercise">
           <Plus className="size-4" /> New
         </Button>

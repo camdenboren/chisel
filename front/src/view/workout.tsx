@@ -1011,24 +1011,7 @@ export function WorkoutView({
                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     <span className="uppercase">{ex.equipment}</span>
                     <span>·</span>
-                    <span>
-                      {ex.intensityLabel || "Auto"} intensity (
-                      {Math.round((ex.intensityMultiplier || 0) * 100)}% 10RM)
-                    </span>
-                    <span>·</span>
-                    <span>
-                      Target {week.sets[0]?.targetWeight ?? 0} {meso.units} ×{" "}
-                      {week.sets[0]?.targetReps ?? ex.repStart}
-                    </span>
-                    {!isDeloadWeek && (
-                      <>
-                        <span>·</span>
-                        <span>
-                          RIR {ex.rirStart ?? 3}→
-                          {(ex.rirEnd ?? 0) < 0 ? "failure" : ex.rirEnd}
-                        </span>
-                      </>
-                    )}
+                    <span>{ex.intensityLabel || "Auto"}</span>
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
@@ -1181,13 +1164,9 @@ export function WorkoutView({
                       <span className="hidden text-xs text-muted-foreground sm:block">
                         {si + 1}
                       </span>
-                      <span className="text-[11px] text-muted-foreground sm:hidden">
-                        Target {set.targetWeight}×{set.targetReps}
-                      </span>
                       <Button
                         variant="ghost"
                         size="icon-xs"
-                        className="hidden sm:inline-flex"
                         onClick={() => removeSet(ei, si)}
                         aria-label="Remove set"
                       >
@@ -1286,16 +1265,14 @@ export function WorkoutView({
                   )}
                   {!isDeloadWeek &&
                     (week.feedback.pump > 0 ||
-                      (week.feedback.effort || 0) > 0 ||
-                      week.feedback.volume > 0) && (
+                      (week.feedback.effort || 0) > 0) && (
                       <>
                         <span className="ml-1 font-medium text-foreground/80">
                           Current:
                         </span>
                         <span>Pump {week.feedback.pump}/4</span>
                         <span>
-                          · Volume{" "}
-                          {week.feedback.effort || week.feedback.volume}
+                          · Effort {week.feedback.effort}
                           /4
                         </span>
                       </>
@@ -1342,7 +1319,7 @@ export function WorkoutView({
           weekIdx > 0 ||
           feedbackHasEarlierHit
         }
-        showPumpVolume={feedbackMode === "full"}
+        showPumpEffort={feedbackMode === "full"}
         onSave={(fb, rec, apply) => {
           if (feedbackTarget)
             applyFeedback(feedbackTarget.exIdx, fb, rec, apply);

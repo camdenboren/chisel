@@ -26,7 +26,7 @@ export function PlanView({
 
   return (
     <div className="space-y-5" data-testid="plan-view">
-      <h1 className="text-2xl font-bold sm:text-3xl">Plan a mesocycle</h1>
+      <h1 className="text-2xl font-bold sm:text-3xl">Plan</h1>
       <div className="space-y-2">
         <Button
           className="w-full"

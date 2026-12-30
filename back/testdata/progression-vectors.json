@@ -470,7 +470,7 @@
                     "joint": 4,
                     "soreness": 4,
                     "pump": 1,
-                    "volume": 1
+                    "effort": 1
                   }
                 }
               ]
@@ -516,7 +516,7 @@
                     "joint": 4,
                     "soreness": 4,
                     "pump": 3,
-                    "volume": 3
+                    "effort": 3
                   }
                 }
               ]
@@ -558,7 +558,7 @@
                     "joint": 1,
                     "soreness": 1,
                     "pump": 4,
-                    "volume": 4
+                    "effort": 4
                   }
                 }
               ]
@@ -1212,7 +1212,7 @@
                     "joint": 1,
                     "soreness": 1,
                     "pump": 1,
-                    "volume": 1
+                    "effort": 1
                   },
                   "recommendedSets": 3
                 },
@@ -1350,7 +1350,7 @@
                     "joint": 4,
                     "soreness": 4,
                     "pump": 4,
-                    "volume": 4
+                    "effort": 4
                   },
                   "recommendedSets": 1
                 },
@@ -1488,7 +1488,7 @@
                     "joint": 2,
                     "soreness": 2,
                     "pump": 2,
-                    "volume": 2
+                    "effort": 2
                   },
                   "recommendedSets": 3
                 },

@@ -57,15 +57,15 @@ const OPTION_SETS = [
     ],
   },
   {
-    key: "volume" as const,
-    title: "Volume",
+    key: "effort" as const,
+    title: "Effort",
     help: (muscle: string) =>
-      `How was the volume of work (number of hard sets) for your ${muscle.toLowerCase()}?`,
+      `How was the difficulty of the work (perceived effort) for your ${muscle.toLowerCase()}?`,
     options: [
       { v: 1, label: "Not enough" },
       { v: 2, label: "Just right" },
       { v: 3, label: "Pushed my limit" },
-      { v: 4, label: "Too much" },
+      { v: 4, label: "Unable to complete" },
     ],
   },
 ];
@@ -74,18 +74,18 @@ const EMPTY_FEEDBACK: Biofeedback = {
   joint: 0,
   soreness: 0,
   pump: 0,
-  volume: 0,
+  effort: 0,
 };
 
 function sanitizeFeedback(
   feedback: Biofeedback,
   showRecovery: boolean,
-  showPumpVolume: boolean,
+  showPumpEffort: boolean,
 ): Biofeedback {
   return {
     ...feedback,
     ...(showRecovery ? {} : { joint: 0, soreness: 0 }),
-    ...(showPumpVolume ? {} : { pump: 0, volume: 0 }),
+    ...(showPumpEffort ? {} : { pump: 0, effort: 0 }),
   };
 }
 
@@ -97,7 +97,7 @@ export function FeedbackDialog({
   initial,
   previousContext,
   showRecovery = true,
-  showPumpVolume = true,
+  showPumpEffort = true,
   onSave,
 }: {
   open: boolean;
@@ -107,7 +107,7 @@ export function FeedbackDialog({
   initial?: Biofeedback;
   previousContext?: PreviousWorkoutFeedbackContext;
   showRecovery?: boolean;
-  showPumpVolume?: boolean;
+  showPumpEffort?: boolean;
   onSave: (
     feedback: Biofeedback,
     recommendedSets: number,
@@ -119,7 +119,7 @@ export function FeedbackDialog({
   const wasOpen = React.useRef(false);
   const computeRecommended = React.useCallback(
     (current: Biofeedback): number | null => {
-      if (!showRecovery || !showPumpVolume || !previousContext) return null;
+      if (!showRecovery || !showPumpEffort || !previousContext) return null;
       const average = (values: number[]) => {
         const mean =
           values.reduce((sum, value) => sum + value, 0) / values.length;
@@ -146,7 +146,7 @@ export function FeedbackDialog({
         average(jointValues),
       ]);
     },
-    [previousContext, showRecovery, showPumpVolume],
+    [previousContext, showRecovery, showPumpEffort],
   );
   const recommended = React.useMemo(
     () => computeRecommended(feedback),
@@ -157,13 +157,13 @@ export function FeedbackDialog({
     if (open && !wasOpen.current) {
       setFeedback(
         initial
-          ? sanitizeFeedback(initial, showRecovery, showPumpVolume)
+          ? sanitizeFeedback(initial, showRecovery, showPumpEffort)
           : EMPTY_FEEDBACK,
       );
       setApplySets(true);
     }
     wasOpen.current = open;
-  }, [open, initial, showRecovery, showPumpVolume]);
+  }, [open, initial, showRecovery, showPumpEffort]);
 
   if (!exercise) return null;
   const muscle = exercise.muscle;
@@ -171,7 +171,7 @@ export function FeedbackDialog({
     (group) => group.key === "joint" || group.key === "soreness",
   );
   const currentGroups = OPTION_SETS.filter(
-    (group) => group.key === "pump" || group.key === "volume",
+    (group) => group.key === "pump" || group.key === "effort",
   );
   const renderGroup = (group: (typeof OPTION_SETS)[number]) => (
     <div key={group.key} className="space-y-2">
@@ -192,7 +192,7 @@ export function FeedbackDialog({
                 const next = sanitizeFeedback(
                   { ...feedback, [group.key]: opt.v },
                   showRecovery,
-                  showPumpVolume,
+                  showPumpEffort,
                 );
                 setFeedback(next);
                 const nextRecommended = computeRecommended(next);
@@ -218,10 +218,7 @@ export function FeedbackDialog({
         <DialogHeader>
           <DialogTitle>Feedback</DialogTitle>
           <DialogDescription>
-            {exercise.name} · {sets} {sets === 1 ? "set" : "sets"} this week.{" "}
-            {showPumpVolume
-              ? "Selections save automatically."
-              : "Selections save automatically. Record recovery from the previous training week."}
+            {exercise.name} · {sets} {sets === 1 ? "set" : "sets"} this week.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
@@ -254,7 +251,7 @@ export function FeedbackDialog({
                       </div>
                       <div className="text-xs text-muted-foreground">
                         Based on the previous {muscle.toLowerCase()} workout's
-                        pump/volume plus the soreness/joint above. Applying only
+                        pump/effort plus the soreness/joint above. Applying only
                         changes its future weeks.
                       </div>
                     </div>
@@ -279,7 +276,7 @@ export function FeedbackDialog({
                           sanitizeFeedback(
                             feedback,
                             showRecovery,
-                            showPumpVolume,
+                            showPumpEffort,
                           ),
                           recommended ?? 0,
                           nextApply,
@@ -294,7 +291,7 @@ export function FeedbackDialog({
               )}
             </section>
           )}
-          {showPumpVolume && (
+          {showPumpEffort && (
             <section
               className="space-y-4 rounded-lg border bg-muted/20 p-3"
               data-testid="feedback-current"
@@ -304,7 +301,7 @@ export function FeedbackDialog({
                   Current workout · immediate feedback
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Pump and volume describe today's {muscle.toLowerCase()}{" "}
+                  Pump and effort describe today's {muscle.toLowerCase()}{" "}
                   session. They adjust this workout's sets for later weeks.
                 </p>
               </div>

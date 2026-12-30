@@ -203,7 +203,7 @@ test("incomplete biofeedback never recommends or applies set changes", () => {
     joint: 0,
     soreness: 0,
     pump: 1,
-    volume: 1,
+    effort: 1,
   };
   hydrateTargets(m, settings);
   assert.equal(m.days[0].exercises[0].weeks[0].recommendedSets, 0);
@@ -217,7 +217,7 @@ test("incomplete biofeedback never recommends or applies set changes", () => {
     joint: 0,
     soreness: 4,
     pump: 1,
-    volume: 1,
+    effort: 1,
   };
   const next = nextMesocycle(nextMeso, nextSettings);
   assert.equal(next.days[0].exercises[0].sets, partialEx.sets);
@@ -230,7 +230,7 @@ test("reset helpers clear set logs, feedback, and mesocycle progress", () => {
   m.days.forEach((day) => {
     day.exercises.forEach((ex) => {
       ex.weeks.forEach((week) => {
-        week.feedback = { joint: 4, soreness: 4, pump: 4, volume: 4 };
+        week.feedback = { joint: 4, soreness: 4, pump: 4, effort: 4 };
         week.recommendedSets = 1;
         for (const set of week.sets) {
           set.done = true;
@@ -300,7 +300,7 @@ test("builder drafts update existing mesocycles while preserving logs and feedba
   logged.done = true;
   logged.weight = logged.targetWeight + 25;
   logged.reps = logged.targetReps - 1;
-  ex.weeks[0].feedback = { joint: 2, soreness: 3, pump: 2, volume: 2 };
+  ex.weeks[0].feedback = { joint: 2, soreness: 3, pump: 2, effort: 2 };
 
   const days = mesocycleToDraftDays(m);
   days[0].muscleGroups[0].base10rm = 500;

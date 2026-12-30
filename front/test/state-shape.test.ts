@@ -150,7 +150,6 @@ const sample = {
                     joint: 1,
                     soreness: 2,
                     pump: 3,
-                    volume: 2,
                     effort: 2,
                   },
                   recommendedSets: 3,

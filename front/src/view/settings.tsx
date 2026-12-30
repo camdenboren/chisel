@@ -66,7 +66,7 @@ export function SettingsView({
 
   return (
     <div className="space-y-5" data-testid="settings-view">
-      <h1 className="text-2xl font-bold sm:text-3xl">Profile & Settings</h1>
+      <h1 className="text-2xl font-bold sm:text-3xl">Settings</h1>
       <Card>
         <CardHeader>
           <CardTitle>Account</CardTitle>

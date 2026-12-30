@@ -19,7 +19,7 @@ func CalculateSets(sets int, feedback [4]int) int {
 	twoRemove := 0
 	occurrences := [4]int{0, 0, 0, 0}
 
-	// determine maximum number of sets to remove (up to two) since volume < 1 makes no sense
+	// determine maximum number of sets to remove (up to two) since effort < 1 makes no sense
 	if sets > 1 {
 		oneRemove = 1
 		twoRemove = 1
@@ -120,15 +120,11 @@ func shouldCutDeloadWeight(mode string, dayIdx, dayCount int) bool {
 }
 
 // MapBiofeedback converts the feedback prompt into the 4-point array used by
-// CalculateSets: pump, effort (volume maps to effort when not explicit), soreness, joint.
+// CalculateSets: pump, effort, soreness, joint.
 func MapBiofeedback(f Biofeedback) [4]int {
-	effort := f.Effort
-	if effort == 0 {
-		effort = f.Volume
-	}
 	return [4]int{
 		clamp(f.Pump, 1, 4),
-		clamp(effort, 1, 4),
+		clamp(f.Effort, 1, 4),
 		clamp(f.Soreness, 1, 4),
 		clamp(f.Joint, 1, 4),
 	}
@@ -138,11 +134,7 @@ func feedbackComplete(f *Biofeedback) bool {
 	if f == nil || f.Pump <= 0 || f.Soreness <= 0 || f.Joint <= 0 {
 		return false
 	}
-	effort := f.Effort
-	if effort <= 0 {
-		effort = f.Volume
-	}
-	return effort > 0
+	return f.Effort > 0
 }
 
 func exerciseTargetsMuscle(ex MesoExercise, muscle string) bool {
@@ -166,12 +158,8 @@ func (a *muscleFeedbackAggregate) addFeedback(fb *Biofeedback) {
 		a.pumpSum += float64(clamp(fb.Pump, 1, 4))
 		a.pumpCount++
 	}
-	effort := fb.Effort
-	if effort <= 0 {
-		effort = fb.Volume
-	}
-	if effort > 0 {
-		a.effortSum += float64(clamp(effort, 1, 4))
+	if fb.Effort > 0 {
+		a.effortSum += float64(clamp(fb.Effort, 1, 4))
 		a.effortCount++
 	}
 	if fb.Soreness > 0 {
@@ -274,7 +262,7 @@ func nextMuscleSession(m *Mesocycle, dayIdx, weekIdx int, muscle string) (int, i
 
 // MuscleFeedbackForSession composes the 4-point CalculateSets feedback for the
 // session at dayIdx/weekIdx for one muscle group:
-//   - pump and effort/volume come from this session's exercises targeting the muscle
+//   - pump and effort come from this session's exercises targeting the muscle
 //   - soreness and joint pain come from the next session targeting that muscle,
 //     where recovery from this session is reported
 //
@@ -993,7 +981,7 @@ func NextMesocycle(prev Mesocycle, settings Settings) Mesocycle {
 			ne.SecondaryMuscles = append([]string{}, pe.SecondaryMuscles...)
 			maintenance := pe.Maintenance || settings.IsMaintenanceMuscle(pe.Muscle)
 			if !maintenance && jump > 0 {
-				// Volume progression from biofeedback.
+				// Set progression from biofeedback.
 				if fb := latestFeedback(pe); feedbackComplete(fb) {
 					newSets := CalculateSets(pe.Sets, MapBiofeedback(*fb))
 					// Minimal pump + soreness (< 4) should add at least one set next meso.

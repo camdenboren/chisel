@@ -144,8 +144,8 @@ func TestNextMesocycleProgression(t *testing.T) {
 		}},
 	}, state)
 	// Minimal pump + soreness (< 4) => add a set next mesocycle.
-	m.Days[0].Exercises[0].Weeks[3].Feedback = &Biofeedback{Joint: 1, Soreness: 1, Pump: 1, Volume: 1}
-	m.Days[0].Exercises[1].Weeks[3].Feedback = &Biofeedback{Joint: 4, Soreness: 4, Pump: 3, Volume: 4}
+	m.Days[0].Exercises[0].Weeks[3].Feedback = &Biofeedback{Joint: 1, Soreness: 1, Pump: 1, Effort: 1}
+	m.Days[0].Exercises[1].Weeks[3].Feedback = &Biofeedback{Joint: 4, Soreness: 4, Pump: 3, Effort: 4}
 	next := NextMesocycle(m, state.Settings)
 	rdl := next.Days[0].Exercises[0]
 	if rdl.Sets <= m.Days[0].Exercises[0].Sets {
@@ -280,7 +280,7 @@ func TestDeloadTargetsAndWeightCut(t *testing.T) {
 	}
 
 	// Deload feedback should not affect set recommendations or next-mesocycle feedback.
-	deload.Feedback = &Biofeedback{Joint: 1, Soreness: 1, Pump: 1, Volume: 1}
+	deload.Feedback = &Biofeedback{Joint: 1, Soreness: 1, Pump: 1, Effort: 1}
 	HydrateTargets(&m, state.Settings)
 	if deload.RecommendedSets != 0 {
 		t.Fatalf("deload recommended sets = %d, want 0", deload.RecommendedSets)
@@ -662,11 +662,11 @@ func TestRecommendedSetsUseMuscleGroupFeedback(t *testing.T) {
 	bench := &m.Days[0].Exercises[0]
 	fly := &m.Days[1].Exercises[0]
 
-	// Workout A (Monday) week 1: low pump/volume, but the next Chest session has
+	// Workout A (Monday) week 1: low pump/effort, but the next Chest session has
 	// not logged soreness/joint yet, so feedback is incomplete and must not
 	// recommend a set adjustment. A's own soreness/joint also describe recovery
 	// from before the mesocycle, not A itself.
-	bench.Weeks[0].Feedback = &Biofeedback{Pump: 1, Volume: 1, Soreness: 4, Joint: 4}
+	bench.Weeks[0].Feedback = &Biofeedback{Pump: 1, Effort: 1, Soreness: 4, Joint: 4}
 	HydrateTargets(&m, state.Settings)
 	if got := bench.Weeks[0].RecommendedSets; got != 0 {
 		t.Fatalf("incomplete A week 1 feedback should not recommend sets, got %d want 0", got)
@@ -675,10 +675,10 @@ func TestRecommendedSetsUseMuscleGroupFeedback(t *testing.T) {
 	// Workout B (Thursday) week 1 reports delayed soreness/joint from workout A.
 	// That recovery feedback completes A's four indicators and lowers A's next
 	// set recommendation. B still lacks recovery feedback from its next session.
-	fly.Weeks[0].Feedback = &Biofeedback{Pump: 2, Volume: 2, Soreness: 4, Joint: 4}
+	fly.Weeks[0].Feedback = &Biofeedback{Pump: 2, Effort: 2, Soreness: 4, Joint: 4}
 	HydrateTargets(&m, state.Settings)
 	if got := bench.Weeks[0].RecommendedSets; got != 1 {
-		t.Fatalf("A week 1 recommendedSets from A pump/volume + B soreness/joint = %d, want 1", got)
+		t.Fatalf("A week 1 recommendedSets from A pump/effort + B soreness/joint = %d, want 1", got)
 	}
 	if got := fly.Weeks[0].RecommendedSets; got != 0 {
 		t.Fatalf("incomplete B week 1 feedback should not recommend sets, got %d want 0", got)
@@ -703,8 +703,8 @@ func TestMuscleGroupFeedbackAveragesAndFindsNextSession(t *testing.T) {
 	bench := &m.Days[0].Exercises[0]
 	fly := &m.Days[0].Exercises[1]
 	nextFly := &m.Days[1].Exercises[0]
-	bench.Weeks[0].Feedback = &Biofeedback{Pump: 1, Volume: 1}
-	fly.Weeks[0].Feedback = &Biofeedback{Pump: 3, Volume: 4}
+	bench.Weeks[0].Feedback = &Biofeedback{Pump: 1, Effort: 1}
+	fly.Weeks[0].Feedback = &Biofeedback{Pump: 3, Effort: 4}
 	nextFly.Weeks[0].Feedback = &Biofeedback{Soreness: 4, Joint: 3}
 
 	// Secondary muscles must not be used as proxies: a Triceps-primary exercise
@@ -745,7 +745,7 @@ func TestIncompleteFeedbackNeverAdjustsSets(t *testing.T) {
 		}}},
 	}, state)
 	bench := &m.Days[0].Exercises[0]
-	bench.Weeks[0].Feedback = &Biofeedback{Pump: 1, Volume: 1, Soreness: 0, Joint: 0}
+	bench.Weeks[0].Feedback = &Biofeedback{Pump: 1, Effort: 1, Soreness: 0, Joint: 0}
 	HydrateTargets(&m, state.Settings)
 	if got := bench.Weeks[0].RecommendedSets; got != 0 {
 		t.Fatalf("incomplete muscle feedback recommendedSets = %d, want 0", got)

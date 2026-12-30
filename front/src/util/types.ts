@@ -74,7 +74,7 @@ export interface Biofeedback {
   joint: number;
   soreness: number;
   pump: number;
-  volume: number;
+  /** Perceived effort 1-4. */
   effort?: number;
 }
 

@@ -117,12 +117,12 @@ const NAV: {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { id: "workout", label: "Current workout", icon: Dumbbell },
+  { id: "workout", label: "Workout", icon: Dumbbell },
   { id: "mesocycles", label: "Mesocycles", icon: FolderKanban },
+  { id: "plan", label: "Plan", icon: PlusCircle },
   { id: "templates", label: "Templates", icon: LayoutGrid },
-  { id: "custom", label: "Custom exercises", icon: Wrench },
-  { id: "plan", label: "Plan a new mesocycle", icon: PlusCircle },
-  { id: "settings", label: "Profile & Settings", icon: UserCog },
+  { id: "custom", label: "Exercises", icon: Wrench },
+  { id: "settings", label: "Settings", icon: UserCog },
 ];
 
 function readCache(): (CacheShape & CatalogShape) | null {

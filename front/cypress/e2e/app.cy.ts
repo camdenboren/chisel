@@ -70,7 +70,7 @@ describe("Chisel golden paths", () => {
     cy.contains("No active mesocycle", { timeout: 15000 }).should("be.visible");
 
     cy.get('[data-testid="nav-plan"]').first().click();
-    cy.contains("Plan a mesocycle").should("be.visible");
+    cy.get("h1").should("contain", "Plan");
     cy.contains("Full Body 2-Day").should("be.visible");
     cy.contains("Full Body 3-Day").should("be.visible");
     cy.contains("Lower Body Emphasis 4-Day").should("be.visible");
@@ -93,12 +93,12 @@ describe("Chisel golden paths", () => {
       "be.visible",
     );
     cy.contains("Golden Meso").should("be.visible");
-    cy.contains("Heavy intensity").should("be.visible");
+    cy.get('[data-testid="exercise-card"]').first().should("contain", "Heavy");
     cy.get('[data-testid="weight-input"]')
       .first()
       .should("have.attr", "step", "5")
       .and("have.value", "190");
-    cy.contains("Target").should("be.visible");
+    cy.contains("10RM").should("not.exist");
     cy.get('[data-testid="exercise-card"]').should(
       "have.length.greaterThan",
       0,
@@ -150,9 +150,7 @@ describe("Chisel golden paths", () => {
       "be.visible",
     );
     cy.contains("Log Meso (Next)").should("be.visible");
-    cy.get('[data-testid="exercise-card"]')
-      .first()
-      .should("contain", "Target 185");
+    cy.get('[data-testid="weight-input"]').first().should("have.value", "185");
   });
 
   it("prompts before applying manual weight changes to future workouts", () => {
@@ -271,10 +269,8 @@ describe("Chisel golden paths", () => {
     for (let i = 0; i < 8; i++) {
       cy.get('button[aria-label="Next workout"]').click();
     }
-    cy.get('[data-testid="exercise-card"]')
-      .first()
-      .should("contain", "Target 175")
-      .and("contain", "× 3");
+    cy.get('[data-testid="weight-input"]').first().should("have.value", "175");
+    cy.get('[data-testid="reps-input"]').first().should("have.value", "3");
     cy.contains("RIR").should("not.exist");
     cy.get('[data-testid="log-button"]').first().click();
     cy.get('[data-testid="log-button"]').eq(1).click();
@@ -282,7 +278,7 @@ describe("Chisel golden paths", () => {
     cy.contains("Joint pain").should("be.visible");
     cy.contains("Never got sore").should("be.visible");
     cy.contains("Pump").should("not.exist");
-    cy.contains("Volume").should("not.exist");
+    cy.contains("Effort").should("not.exist");
     cy.contains("Close").click();
     cy.get('button[aria-label="Next workout"]').click();
     cy.get('[data-testid="log-button"]').first().click();
@@ -608,12 +604,10 @@ describe("Chisel golden paths", () => {
     cy.get('[data-testid="save-settings"]').click();
     cy.contains("Settings saved").should("be.visible");
     cy.get('[data-testid="nav-workout"]').first().click();
-    cy.get('[data-testid="exercise-card"]')
+    cy.get('[data-testid="reps-input"]')
       .first()
-      .then(($el) => {
-        const text = $el.text();
-        expect(text, text).to.contain("RIR 4→1");
-      });
+      .closest(".relative")
+      .should("contain", "RIR 4");
   });
 
   it("works on a mobile viewport", () => {

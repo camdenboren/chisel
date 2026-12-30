@@ -165,7 +165,7 @@ export function calculateSets(
 export function mapBiofeedback(
   f: Biofeedback,
 ): [number, number, number, number] {
-  const effort = f.effort || f.volume;
+  const effort = f.effort || 0;
   return [
     clamp(f.pump, 1, 4),
     clamp(effort, 1, 4),
@@ -176,7 +176,7 @@ export function mapBiofeedback(
 
 export function isFeedbackComplete(f: Biofeedback | undefined): boolean {
   if (!f) return false;
-  const effort = f.effort && f.effort > 0 ? f.effort : f.volume;
+  const effort = f.effort || 0;
   return f.pump > 0 && effort > 0 && f.soreness > 0 && f.joint > 0;
 }
 
@@ -220,7 +220,7 @@ function addFeedbackToAggregate(
     agg.pumpSum += clamp(fb.pump, 1, 4);
     agg.pumpCount += 1;
   }
-  const effort = fb.effort && fb.effort > 0 ? fb.effort : fb.volume;
+  const effort = fb.effort || 0;
   if (effort > 0) {
     agg.effortSum += clamp(effort, 1, 4);
     agg.effortCount += 1;
@@ -402,7 +402,7 @@ function collectSessionFeedback(
     const fb = ex.weeks[weekIdx]?.feedback;
     if (!fb) continue;
     if (fb.pump > 0) values.pump.push(clamp(fb.pump, 1, 4));
-    const effort = fb.effort && fb.effort > 0 ? fb.effort : fb.volume;
+    const effort = fb.effort || 0;
     if (effort > 0) values.effort.push(clamp(effort, 1, 4));
     if (fb.soreness > 0) values.soreness.push(clamp(fb.soreness, 1, 4));
     if (fb.joint > 0) values.joint.push(clamp(fb.joint, 1, 4));
