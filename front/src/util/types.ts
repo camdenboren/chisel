@@ -155,7 +155,7 @@ export interface Settings {
   displayName?: string;
   mesocycleWeeks: number;
   deloadWeightCut?: string;
-  addRepMaxJumpPercent: number;
+  addRepMaxJumpPercents: Record<string, number>;
   compoundRir: RIRRange;
   isolationRir: RIRRange;
 }

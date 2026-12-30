@@ -56,7 +56,9 @@ func TestInferIntensityAndWeeklyTargets(t *testing.T) {
 	if got := TargetWeight(ex, 5, weeks, DefaultSettings(), 7.5); got != 175 {
 		t.Fatalf("RDL deload weight = %v, want 175", got)
 	}
-	wantReps := []int{6, 6, 6, 6, 3}
+	// Heavy cutoff is 5%, and each weekly weight jump (~2.7-2.9%) stays under
+	// it, so reps progress every training week.
+	wantReps := []int{6, 7, 8, 9, 3}
 	for i, want := range wantReps {
 		if got := TargetReps(ex, i+1, weeks, DefaultSettings(), 7.5); got != want {
 			t.Fatalf("RDL week %d reps = %d, want %d", i+1, got, want)
@@ -325,9 +327,11 @@ func TestRepsAutoregulateFromPreviousWeek(t *testing.T) {
 	ex := &m.Days[0].Exercises[0]
 	ex.Weeks[0].Sets[0].Reps = 10 // manual override above target
 	HydrateTargets(&m, state.Settings)
-	wantTargets := []int{6, 10, 10, 10, 5}
-	wantReps := []int{10, 10, 10, 10, 5}
-	wantSecondTargets := []int{5, 5, 5, 5, 2}
+	// Heavy cutoff 5% lets planned reps advance every week (6,7,8,9); the
+	// manual +4 in week 1 carries through the planned deltas.
+	wantTargets := []int{6, 11, 12, 13, 5}
+	wantReps := []int{10, 11, 12, 13, 5}
+	wantSecondTargets := []int{5, 6, 7, 8, 2}
 	for wi := range wantTargets {
 		if got := ex.Weeks[wi].Sets[0].TargetReps; got != wantTargets[wi] {
 			t.Fatalf("week %d target reps = %d, want %d", wi+1, got, wantTargets[wi])
@@ -398,8 +402,8 @@ func TestIgnoreForProgressionKeepsFuturePlanned(t *testing.T) {
 	if got := ex.Weeks[0].Sets[0].Reps; got != 10 {
 		t.Fatalf("current set reps = %d, want 10", got)
 	}
-	if got := ex.Weeks[1].Sets[0].TargetReps; got != 6 {
-		t.Fatalf("week 2 target reps = %d, want planned 6", got)
+	if got := ex.Weeks[1].Sets[0].TargetReps; got != 7 {
+		t.Fatalf("week 2 target reps = %d, want planned 7", got)
 	}
 }
 
@@ -416,16 +420,16 @@ func TestSecondSetAutoregulatesFromPreviousWeek(t *testing.T) {
 		}},
 	}, state)
 	ex := &m.Days[0].Exercises[0]
-	ex.Weeks[2].Sets[1].Reps = 6 // week 3 second set: target 5, entered 6
+	ex.Weeks[2].Sets[1].Reps = 6 // week 3 second set: target 7, entered 6
 	HydrateTargets(&m, state.Settings)
 	if got := ex.Weeks[2].Sets[1].Reps; got != 6 {
 		t.Fatalf("manual second-set override = %d, want 6", got)
 	}
-	if got := ex.Weeks[3].Sets[1].TargetReps; got != 6 {
-		t.Fatalf("week 4 second-set target = %d, want 6", got)
+	if got := ex.Weeks[3].Sets[1].TargetReps; got != 7 {
+		t.Fatalf("week 4 second-set target = %d, want 7", got)
 	}
-	if got := ex.Weeks[3].Sets[1].Reps; got != 6 {
-		t.Fatalf("week 4 second-set reps = %d, want 6", got)
+	if got := ex.Weeks[3].Sets[1].Reps; got != 7 {
+		t.Fatalf("week 4 second-set reps = %d, want 7", got)
 	}
 }
 
@@ -445,7 +449,7 @@ func TestManualRepsPropagateToDeload(t *testing.T) {
 	if got := ex.Weeks[4].Sets[0].TargetReps; got != 3 {
 		t.Fatalf("initial deload target reps = %d, want 3", got)
 	}
-	ex.Weeks[2].Sets[0].Reps = 8 // week 3 target is 6, +2 manual
+	ex.Weeks[2].Sets[0].Reps = 10 // week 3 target is 8, +2 manual
 	HydrateTargets(&m, state.Settings)
 	if got := ex.Weeks[4].Sets[0].TargetReps; got != 5 {
 		t.Fatalf("deload target reps after manual change = %d, want 5", got)
@@ -509,10 +513,10 @@ func TestAddRepOnlyWhenWeightJumpIsSmall(t *testing.T) {
 		t.Fatalf("curl week 3 reps = %d, want 7", got)
 	}
 
-	// The cutoff is configurable.
-	state.Settings.AddRepMaxJumpPercent = 1
+	// The per-intensity cutoffs are configurable.
+	state.Settings.AddRepMaxJumpPercents["heavy"] = 1
 	if got := TargetReps(bench, 2, 5, state.Settings, 7.5); got != 6 {
-		t.Fatalf("bench week 2 reps at 1%% cutoff = %d, want 6", got)
+		t.Fatalf("bench week 2 reps at 1%% heavy cutoff = %d, want 6", got)
 	}
 }
 

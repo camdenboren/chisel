@@ -20,6 +20,14 @@ import { deepClone } from "./utils.ts";
 
 export const SCHEMA_VERSION = 1;
 
+// Week-over-week target weight-jump cutoff per intensity level that gates
+// planned rep increases.
+export const DEFAULT_ADD_REP_MAX_JUMP_PERCENTS: Record<string, number> = {
+  heavy: 5,
+  moderate: 2.5,
+  light: 2.5,
+};
+
 export const DEFAULT_SETTINGS: Settings = {
   units: "lb",
   goal: "bulk",
@@ -29,7 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: "dark",
   mesocycleWeeks: 5,
   deloadWeightCut: "none",
-  addRepMaxJumpPercent: 2.5,
+  addRepMaxJumpPercents: { ...DEFAULT_ADD_REP_MAX_JUMP_PERCENTS },
   compoundRir: { start: 3, end: 0, configured: true },
   isolationRir: { start: 3, end: 0, configured: true },
 };
@@ -61,8 +69,8 @@ export function normalizeSettings(settings?: Partial<Settings>): Settings {
     maintenanceMuscles: settings?.maintenanceMuscles || [],
     mesocycleWeeks: settings?.mesocycleWeeks || 5,
     deloadWeightCut: normalizeDeloadWeightCut(settings?.deloadWeightCut),
-    addRepMaxJumpPercent: normalizeAddRepMaxJumpPercent(
-      settings?.addRepMaxJumpPercent,
+    addRepMaxJumpPercents: normalizeAddRepMaxJumpPercents(
+      settings?.addRepMaxJumpPercents,
     ),
     compoundRir: normalizeRirRange(settings?.compoundRir),
     isolationRir: normalizeRirRange(settings?.isolationRir),
@@ -102,12 +110,29 @@ export function normalizeDeloadWeightCut(value?: string): string {
   return value === "full" || value === "second-half" ? value : "none";
 }
 
-function normalizeAddRepMaxJumpPercent(value?: number): number {
-  const percent =
-    typeof value === "number" && Number.isFinite(value)
-      ? value
-      : DEFAULT_SETTINGS.addRepMaxJumpPercent;
-  return clamp(percent, 0.5, 100);
+function normalizeAddRepMaxJumpPercents(
+  value?: Record<string, number>,
+): Record<string, number> {
+  const out: Record<string, number> = { ...DEFAULT_ADD_REP_MAX_JUMP_PERCENTS };
+  for (const [key, percent] of Object.entries(value || {})) {
+    if (typeof percent !== "number" || !Number.isFinite(percent)) continue;
+    out[key] = clamp(percent, 0.5, 100);
+  }
+  return out;
+}
+
+function addRepMaxJumpPercent(settings: Settings, label: string): number {
+  const key = label.toLowerCase();
+  const configured = settings.addRepMaxJumpPercents?.[key];
+  if (
+    typeof configured === "number" &&
+    Number.isFinite(configured) &&
+    configured > 0 &&
+    configured <= 100
+  ) {
+    return configured;
+  }
+  return DEFAULT_ADD_REP_MAX_JUMP_PERCENTS[key] ?? 2.5;
 }
 
 function isDeloadWeek(weeks: number, week: number): boolean {
@@ -613,12 +638,8 @@ export function targetReps(
   const tw = trainingWeeks(weeks);
   if (isMaintenanceExercise(ex, settings) || tw <= 1 || end === start)
     return start;
-  const maxJump =
-    typeof settings.addRepMaxJumpPercent === "number" &&
-    settings.addRepMaxJumpPercent > 0 &&
-    settings.addRepMaxJumpPercent <= 100
-      ? settings.addRepMaxJumpPercent
-      : 2.5;
+  const { label } = inferIntensity(ex, weeks, intraJumpPercent);
+  const maxJump = addRepMaxJumpPercent(settings, label);
   const maxWeek = Math.min(week, tw);
   let reps = start;
   let prevPlanned = start;

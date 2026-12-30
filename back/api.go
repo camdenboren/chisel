@@ -90,6 +90,20 @@ func normalizeJumpPercents(current, defaults map[string]float64) map[string]floa
 	return out
 }
 
+func normalizeAddRepMaxJumpPercents(current, defaults map[string]float64) map[string]float64 {
+	out := make(map[string]float64, len(defaults))
+	for k, v := range defaults {
+		out[k] = v
+	}
+	for k, v := range current {
+		if v <= 0 || v > 100 {
+			continue
+		}
+		out[k] = v
+	}
+	return out
+}
+
 func normalizeState(s *State) {
 	s.SchemaVersion = currentSchemaVersion
 	if s.CustomExercises == nil {
@@ -120,9 +134,7 @@ func normalizeState(s *State) {
 		s.Settings.MesocycleWeeks = 5
 	}
 	s.Settings.DeloadWeightCut = normalizeDeloadWeightCut(s.Settings.DeloadWeightCut)
-	if s.Settings.AddRepMaxJumpPercent <= 0 || s.Settings.AddRepMaxJumpPercent > 100 {
-		s.Settings.AddRepMaxJumpPercent = def.AddRepMaxJumpPercent
-	}
+	s.Settings.AddRepMaxJumpPercents = normalizeAddRepMaxJumpPercents(s.Settings.AddRepMaxJumpPercents, def.AddRepMaxJumpPercents)
 	s.Settings.CompoundRIR = normalizeRIRRange(s.Settings.CompoundRIR)
 	s.Settings.IsolationRIR = normalizeRIRRange(s.Settings.IsolationRIR)
 	for i := range s.Mesocycles {

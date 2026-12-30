@@ -5,6 +5,7 @@ import * as React from "react";
 import { LogOut, Save } from "lucide-react";
 import type { Settings, User } from "@/util/types";
 import { MUSCLE_GROUPS } from "@/util/types";
+import { DEFAULT_ADD_REP_MAX_JUMP_PERCENTS } from "@/util/progression";
 import { Button } from "@/comp/ui/button";
 import { Input } from "@/comp/ui/input";
 import { NumberInput } from "@/comp/ui/number-input";
@@ -335,22 +336,39 @@ export function SettingsView({
               </CardTitle>
               <CardDescription>
                 Only add a planned rep when the week-over-week target weight
-                increase is at most this percentage. Larger jumps add weight
-                only.
+                increase is at most this percentage for the exercise&apos;s
+                intensity level. Larger jumps add weight only.
               </CardDescription>
             </CardHeader>
-            <CardContent className="max-w-xs space-y-1.5 px-4">
-              <Label>Max weight jump to add a rep (%)</Label>
-              <NumberInput
-                min={0.5}
-                max={100}
-                step={0.5}
-                value={draft.addRepMaxJumpPercent ?? 2.5}
-                onChange={(value) =>
-                  setDraft({ ...draft, addRepMaxJumpPercent: value })
-                }
-                data-testid="settings-add-rep-max-jump"
-              />
+            <CardContent className="grid gap-3 px-4 sm:grid-cols-3">
+              {[
+                ["heavy", "Heavy"],
+                ["moderate", "Moderate"],
+                ["light", "Light"],
+              ].map(([key, label]) => (
+                <div key={key} className="space-y-1.5">
+                  <Label>{label} (%)</Label>
+                  <NumberInput
+                    min={0.5}
+                    max={100}
+                    step={0.5}
+                    value={
+                      draft.addRepMaxJumpPercents?.[key] ??
+                      DEFAULT_ADD_REP_MAX_JUMP_PERCENTS[key]
+                    }
+                    onChange={(value) =>
+                      setDraft({
+                        ...draft,
+                        addRepMaxJumpPercents: {
+                          ...draft.addRepMaxJumpPercents,
+                          [key]: value,
+                        },
+                      })
+                    }
+                    data-testid={`settings-add-rep-max-jump-${key}`}
+                  />
+                </div>
+              ))}
             </CardContent>
           </Card>
         </CardContent>

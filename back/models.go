@@ -148,18 +148,18 @@ type RIRRange struct {
 }
 
 type Settings struct {
-	Units                string             `json:"units"`
-	Goal                 string             `json:"goal"`
-	IntraJumpPercents    map[string]float64 `json:"intraJumpPercents"`
-	InterJumpPercents    map[string]float64 `json:"interJumpPercents"`
-	MaintenanceMuscles   []string           `json:"maintenanceMuscles"`
-	Theme                string             `json:"theme"`
-	DisplayName          string             `json:"displayName,omitempty"`
-	MesocycleWeeks       int                `json:"mesocycleWeeks"`
-	DeloadWeightCut      string             `json:"deloadWeightCut"`
-	AddRepMaxJumpPercent float64            `json:"addRepMaxJumpPercent"`
-	CompoundRIR          RIRRange           `json:"compoundRir"`
-	IsolationRIR         RIRRange           `json:"isolationRir"`
+	Units                 string             `json:"units"`
+	Goal                  string             `json:"goal"`
+	IntraJumpPercents     map[string]float64 `json:"intraJumpPercents"`
+	InterJumpPercents     map[string]float64 `json:"interJumpPercents"`
+	MaintenanceMuscles    []string           `json:"maintenanceMuscles"`
+	Theme                 string             `json:"theme"`
+	DisplayName           string             `json:"displayName,omitempty"`
+	MesocycleWeeks        int                `json:"mesocycleWeeks"`
+	DeloadWeightCut       string             `json:"deloadWeightCut"`
+	AddRepMaxJumpPercents map[string]float64 `json:"addRepMaxJumpPercents"`
+	CompoundRIR           RIRRange           `json:"compoundRir"`
+	IsolationRIR          RIRRange           `json:"isolationRir"`
 }
 
 const currentSchemaVersion = 1
@@ -187,14 +187,20 @@ func DefaultSettings() Settings {
 			"cut":         2.5,
 			"maintenance": 0,
 		},
-		MaintenanceMuscles:   []string{},
-		Theme:                "dark",
-		MesocycleWeeks:       5,
-		DeloadWeightCut:      "none",
-		AddRepMaxJumpPercent: 2.5,
-		CompoundRIR:          RIRRange{Start: 3, End: 0, Configured: true},
-		IsolationRIR:         RIRRange{Start: 3, End: 0, Configured: true},
+		MaintenanceMuscles:    []string{},
+		Theme:                 "dark",
+		MesocycleWeeks:        5,
+		DeloadWeightCut:       "none",
+		AddRepMaxJumpPercents: DefaultAddRepMaxJumpPercents(),
+		CompoundRIR:           RIRRange{Start: 3, End: 0, Configured: true},
+		IsolationRIR:          RIRRange{Start: 3, End: 0, Configured: true},
 	}
+}
+
+// DefaultAddRepMaxJumpPercents returns the default week-over-week target
+// weight-jump cutoff per intensity level that gates planned rep increases.
+func DefaultAddRepMaxJumpPercents() map[string]float64 {
+	return map[string]float64{"heavy": 5, "moderate": 2.5, "light": 2.5}
 }
 
 func DefaultState() State {

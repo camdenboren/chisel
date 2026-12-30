@@ -173,7 +173,11 @@
     "displayName": "Test User",
     "mesocycleWeeks": 5,
     "deloadWeightCut": "none",
-    "addRepMaxJumpPercent": 2.5,
+    "addRepMaxJumpPercents": {
+      "heavy": 5,
+      "moderate": 2.5,
+      "light": 2.5
+    },
     "compoundRir": {
       "start": 3,
       "end": 0,

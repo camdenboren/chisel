@@ -359,6 +359,20 @@ func TargetWeight(ex MesoExercise, week, weeks int, settings Settings, intraJump
 	return roundToIncrement(ex.Base10RM*mult, ex.WeightIncrement)
 }
 
+// addRepMaxJumpPercent returns the configured week-over-week target
+// weight-jump cutoff for an intensity level, falling back to the per-level
+// default when unset or invalid.
+func addRepMaxJumpPercent(settings Settings, label string) float64 {
+	key := strings.ToLower(label)
+	if v, ok := settings.AddRepMaxJumpPercents[key]; ok && v > 0 && v <= 100 {
+		return v
+	}
+	if v, ok := DefaultAddRepMaxJumpPercents()[key]; ok {
+		return v
+	}
+	return 2.5
+}
+
 func rirRangeFor(ex MesoExercise, settings Settings) RIRRange {
 	if ex.IsCompound {
 		return settings.CompoundRIR
@@ -411,10 +425,8 @@ func TargetReps(ex MesoExercise, week, weeks int, settings Settings, intraJumpPe
 	if ex.Maintenance || settings.IsMaintenanceMuscle(ex.Muscle) || tw <= 1 || end == start {
 		return start
 	}
-	maxJump := settings.AddRepMaxJumpPercent
-	if maxJump <= 0 || maxJump > 100 {
-		maxJump = 2.5
-	}
+	label, _, _ := InferIntensity(ex, weeks, intraJumpPercent)
+	maxJump := addRepMaxJumpPercent(settings, label)
 	maxWeek := min(week, tw)
 	reps := start
 	prevPlanned := start
