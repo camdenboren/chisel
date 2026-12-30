@@ -6,9 +6,9 @@ import {
   Dumbbell,
   FolderKanban,
   LayoutGrid,
-  Wrench,
+  Weight,
   PlusCircle,
-  UserCog,
+  Settings as SettingsIcon,
   Menu,
 } from "lucide-react";
 import type {
@@ -121,8 +121,8 @@ const NAV: {
   { id: "mesocycles", label: "Mesocycles", icon: FolderKanban },
   { id: "plan", label: "Plan", icon: PlusCircle },
   { id: "templates", label: "Templates", icon: LayoutGrid },
-  { id: "custom", label: "Exercises", icon: Wrench },
-  { id: "settings", label: "Settings", icon: UserCog },
+  { id: "custom", label: "Exercises", icon: Weight },
+  { id: "settings", label: "Settings", icon: SettingsIcon },
 ];
 
 function readCache(): (CacheShape & CatalogShape) | null {
