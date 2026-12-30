@@ -101,8 +101,9 @@ export function MesocyclesView({
               >
                 <div className="truncate font-medium">{m.name}</div>
                 <div className="text-xs text-muted-foreground uppercase">
-                  {m.weeks} weeks - {m.days.length} days/week · {m.goal} ·{" "}
-                  {m.intraJumpPercent}% intra / {m.interJumpPercent}% inter
+                  {m.weeks} weeks - {m.daysPerWeek || m.days.length} days/week ·{" "}
+                  {m.goal} · {m.intraJumpPercent}% intra / {m.interJumpPercent}%
+                  inter
                 </div>
               </button>
               <Badge variant="success">{fmtDate(m.startedAt)}</Badge>

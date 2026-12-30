@@ -110,7 +110,8 @@ export function SummaryDialog({
             <div className="flex items-center gap-2">
               <Badge variant="success">{fmtDate(meso.startedAt)}</Badge>
               <span className="text-xs text-muted-foreground">
-                {meso.weeks} weeks · {meso.days.length} days/week · {meso.goal}
+                {meso.weeks} weeks · {meso.daysPerWeek || meso.days.length}{" "}
+                days/week · {meso.goal}
               </span>
             </div>
             <div>

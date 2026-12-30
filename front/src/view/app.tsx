@@ -22,6 +22,7 @@ import type {
 } from "@/util/types";
 import { api, ApiError, getToken, setToken } from "@/util/api";
 import {
+  countTrainingDays,
   createMesocycleFromDraft,
   nextMesocycle,
   normalizeSettings,
@@ -548,7 +549,8 @@ export default function App() {
       name: tpl.name?.trim() || "Untitled template",
       category: tpl.category || "Custom",
       sex: tpl.sex || "All",
-      daysPerWeek: tpl.daysPerWeek || tpl.workouts?.length || 1,
+      daysPerWeek:
+        tpl.daysPerWeek || countTrainingDays(tpl.workouts || []) || 1,
       weeks: tpl.weeks || current.settings.mesocycleWeeks || 5,
       description: tpl.description,
       builtIn: false,

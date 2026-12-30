@@ -24,7 +24,7 @@ import {
   MUSCLE_GROUPS,
   defaultDayNames,
 } from "@/util/types";
-import { uid } from "@/util/progression";
+import { countTrainingDays, uid } from "@/util/progression";
 import { fromDateInputValue, toDateInputValue } from "@/util/date";
 import { Button } from "@/comp/ui/button";
 import { Input } from "@/comp/ui/input";
@@ -301,7 +301,7 @@ export function BuilderView({
         name: name.trim() || "Untitled template",
         category: tplCategory,
         sex: tplSex,
-        daysPerWeek: days.length,
+        daysPerWeek: countTrainingDays(days),
         weeks,
         description: initialDescription || undefined,
         workouts: days.map((d) => ({
@@ -376,6 +376,7 @@ export function BuilderView({
 
       <p className="text-xs text-muted-foreground">
         Drag exercises by the handle to reorder them or move them between days.
+        Two workouts on the same day count as one training day.
       </p>
 
       <div className="flex gap-4 overflow-x-auto pb-4">

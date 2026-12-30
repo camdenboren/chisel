@@ -106,6 +106,21 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
 }
 
+// countTrainingDays counts distinct training days. Multiple workouts sharing
+// the same day name (e.g. two sessions on a Monday) count as a single training
+// day. Falls back to the workout count when any name is missing, since the day
+// cannot be distinguished in that case.
+export function countTrainingDays(days: { name?: string }[]): number {
+  if (days.length === 0) return 0;
+  const seen = new Set<string>();
+  for (const day of days) {
+    const name = (day.name || "").trim().toLowerCase();
+    if (!name) return days.length;
+    seen.add(name);
+  }
+  return seen.size || days.length;
+}
+
 export function normalizeDeloadWeightCut(value?: string): string {
   return value === "full" || value === "second-half" ? value : "none";
 }
@@ -753,7 +768,7 @@ export function hydrateTargets(m: Mesocycle, settingsInput: Settings): void {
   m.deloadWeightCut = normalizeDeloadWeightCut(
     m.deloadWeightCut || settings.deloadWeightCut,
   );
-  m.daysPerWeek = m.days.length;
+  m.daysPerWeek = countTrainingDays(m.days);
 
   for (const [dayIdx, day] of m.days.entries()) {
     for (const ex of day.exercises) {
@@ -966,7 +981,7 @@ export function createMesocycleFromDraft(
     goal,
     units,
     weeks,
-    daysPerWeek: draftDays.length,
+    daysPerWeek: countTrainingDays(draftDays),
     currentWeek: 1,
     currentDay: 0,
     createdAt: new Date().toISOString(),

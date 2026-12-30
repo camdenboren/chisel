@@ -203,8 +203,9 @@ func normalizeTemplate(t *Template) error {
 	if t.Name == "" {
 		return errors.New("template name is required")
 	}
-	if t.DaysPerWeek == 0 {
-		t.DaysPerWeek = len(t.Workouts)
+	if len(t.Workouts) > 0 {
+		// Derive from workouts so multiple workouts on the same day count once.
+		t.DaysPerWeek = countTrainingDays(t.Workouts, func(d TemplateDay) string { return d.Name })
 	}
 	if t.Weeks == 0 {
 		t.Weeks = 4

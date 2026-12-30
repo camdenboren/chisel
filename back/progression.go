@@ -64,6 +64,25 @@ func newID(prefix string) string {
 	return prefix + "_" + hex.EncodeToString(b)
 }
 
+// countTrainingDays counts distinct training days. Multiple workouts sharing
+// the same day name (e.g. two sessions on a Monday) count as a single training
+// day. Falls back to the workout count when any name is missing, since the day
+// cannot be distinguished in that case.
+func countTrainingDays[T any](items []T, name func(T) string) int {
+	seen := make(map[string]struct{}, len(items))
+	for _, item := range items {
+		n := strings.ToLower(strings.TrimSpace(name(item)))
+		if n == "" {
+			return len(items)
+		}
+		seen[n] = struct{}{}
+	}
+	if len(seen) == 0 {
+		return len(items)
+	}
+	return len(seen)
+}
+
 func clamp(v, lo, hi int) int {
 	if v < lo {
 		return lo
@@ -505,7 +524,7 @@ func HydrateTargets(m *Mesocycle, settings Settings) {
 		m.DeloadWeightCut = settings.DeloadWeightCut
 	}
 	m.DeloadWeightCut = normalizeDeloadWeightCut(m.DeloadWeightCut)
-	m.DaysPerWeek = len(m.Days)
+	m.DaysPerWeek = countTrainingDays(m.Days, func(d MesoDay) string { return d.Name })
 	for di := range m.Days {
 		day := &m.Days[di]
 		for ei := range day.Exercises {
