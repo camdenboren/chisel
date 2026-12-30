@@ -616,7 +616,7 @@ describe("Chisel golden paths", () => {
     cy.registerUi(email, "password123", "Mobile User");
     cy.contains("No active mesocycle", { timeout: 15000 }).should("be.visible");
     cy.get('button[aria-label="Open navigation"]').click();
-    cy.get('[role="dialog"]').contains("Plan a new mesocycle").click();
+    cy.get('[role="dialog"] [data-testid="nav-plan"]').click();
     cy.get('[data-testid="build-scratch-button"]').click();
     cy.get('[data-testid="builder-view"]').should("be.visible");
     cy.get('[data-testid="builder-name"]').clear().type("Mobile Meso");
