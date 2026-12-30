@@ -65,7 +65,7 @@ function ExerciseCard({
 }) {
   return (
     <div
-      className="flex items-start justify-between gap-3 border-b p-4 last:border-b-0"
+      className="flex items-center justify-between gap-3 border-b p-4 last:border-b-0"
       data-testid="exercise-card"
     >
       <button

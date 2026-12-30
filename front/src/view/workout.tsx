@@ -1015,14 +1015,6 @@ export function WorkoutView({
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => setDetail(ex)}
-                    aria-label={`${ex.name} info`}
-                  >
-                    <Info className="size-4" />
-                  </Button>
                   {feedbackMode !== "none" && (
                     <Button
                       variant="ghost"
@@ -1043,6 +1035,14 @@ export function WorkoutView({
                       <NotebookPen className="size-4" />
                     </Button>
                   )}
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => setDetail(ex)}
+                    aria-label={`${ex.name} info`}
+                  >
+                    <Info className="size-4" />
+                  </Button>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
