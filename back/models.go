@@ -793,6 +793,16 @@ func mg(muscle string, secondary bool, exerciseID string, sets int) TemplateMusc
 	return group
 }
 
+// mgm is like mg but flags the exercise as maintenance work: its weight and
+// RIR targets stay fixed for the whole mesocycle instead of ramping.
+func mgm(muscle string, exerciseID string, sets int) TemplateMuscleGroup {
+	group := TemplateMuscleGroup{Muscle: muscle, ExerciseID: exerciseID, Sets: sets, Maintenance: true}
+	if ex, ok := builtinExerciseByID[exerciseID]; ok {
+		group.ExerciseName = ex.Name
+	}
+	return group
+}
+
 func dayNamesForCount(count int) []string {
 	if count == 4 {
 		return []string{"Monday", "Tuesday", "Thursday", "Friday"}
@@ -821,126 +831,80 @@ func makeDays(count int, groupsPerDay func(day int) []TemplateMuscleGroup, label
 
 // buildBuiltinTemplates constructs bundled workout templates once.
 func buildBuiltinTemplates() []Template {
-	upperA := func() []TemplateMuscleGroup {
-		return []TemplateMuscleGroup{
-			mg("Chest", false, "flat-barbell-bench-press", 2),
-			mg("Back", false, "barbell-row", 2),
-			mg("Shoulders", false, "dumbbell-lateral-raise", 2),
-			mg("Triceps", false, "pushdown", 2),
-			mg("Biceps", false, "barbell-curl", 2),
-		}
-	}
-	upperB := func() []TemplateMuscleGroup {
-		return []TemplateMuscleGroup{
-			mg("Chest", false, "incline-dumbbell-bench-press", 2),
-			mg("Back", false, "lat-pulldown", 2),
-			mg("Shoulders", false, "seated-barbell-overhead-press", 2),
-			mg("Triceps", false, "barbell-skullcrusher", 2),
-			mg("Biceps", false, "hammer-curl", 2),
-		}
-	}
-	lowerA := func() []TemplateMuscleGroup {
-		return []TemplateMuscleGroup{
-			mg("Quads", false, "barbell-back-squat", 2),
-			mg("Hamstrings", false, "rdl", 2),
-			mg("Glutes", false, "hip-thrust", 2),
-			mg("Calves", false, "calf-machine", 2),
-			mg("Abs", false, "cable-crunch", 2),
-		}
-	}
-	lowerB := func() []TemplateMuscleGroup {
-		return []TemplateMuscleGroup{
-			mg("Quads", false, "leg-press", 2),
-			mg("Hamstrings", false, "seated-leg-curl", 2),
-			mg("Glutes", false, "bulgarian-split-squat", 2),
-			mg("Calves", false, "leg-press-calves", 2),
-			mg("Abs", false, "hanging-leg-raise", 2),
-		}
-	}
 	pushA := func() []TemplateMuscleGroup {
 		return []TemplateMuscleGroup{
 			mg("Chest", false, "flat-barbell-bench-press", 2),
+			mg("Triceps", false, "pushdown", 2),
+			mg("Chest", false, "incline-machine-chest-press", 2),
 			mg("Shoulders", false, "seated-barbell-overhead-press", 2),
 			mg("Chest", false, "cable-flye", 2),
-			mg("Triceps", false, "pushdown", 2),
-			mg("Shoulders", false, "dumbbell-lateral-raise", 2),
 		}
 	}
 	pushB := func() []TemplateMuscleGroup {
 		return []TemplateMuscleGroup{
 			mg("Chest", false, "incline-dumbbell-bench-press", 2),
-			mg("Shoulders", false, "smith-machine-shoulder-press", 2),
-			mg("Chest", false, "machine-fly", 2),
+			mg("Chest", false, "dumbbell-fly-flat", 2),
+			mg("Chest", false, "pushup", 2),
+			mg("Shoulders", false, "dumbbell-lateral-raise", 2),
 			mg("Triceps", false, "overhead-triceps-extension", 2),
-			mg("Shoulders", false, "cable-lateral-raise", 2),
 		}
 	}
 	pullA := func() []TemplateMuscleGroup {
 		return []TemplateMuscleGroup{
-			mg("Back", false, "barbell-row", 2),
-			mg("Back", false, "lat-pulldown", 2),
-			mg("Shoulders", false, "rear-delt-fly", 2),
-			mg("Biceps", false, "barbell-curl", 2),
-			mg("Forearms", false, "barbell-wrist-curl", 2),
+			mg("Back", false, "pull-up", 2),
+			mg("Back", false, "straight-arm-pulldown", 2),
+			mg("Back", false, "machine-chest-supported-row", 2),
+			mg("Biceps", false, "cable-ez-bar-curl", 2),
+			mg("Forearms", false, "dumbbell-wrist-curl", 2),
 		}
 	}
 	pullB := func() []TemplateMuscleGroup {
 		return []TemplateMuscleGroup{
-			mg("Back", false, "chest-supported-row", 2),
-			mg("Back", false, "seated-cable-row", 2),
-			mg("Back", false, "pull-up", 2),
-			mg("Biceps", false, "incline-dumbbell-curl", 2),
+			mg("Back", false, "barbell-row", 2),
+			mg("Biceps", false, "barbell-curl", 2),
+			mg("Back", false, "lat-pulldown", 2),
 			mg("Traps", false, "dumbbell-shrug", 2),
+			mg("Forearms", false, "barbell-wrist-curl", 2),
 		}
 	}
+	// Leg days mirror the 4-day PPL's legs with abs added: after the calves
+	// on day A, before them on day B.
 	legsA := func() []TemplateMuscleGroup {
 		return []TemplateMuscleGroup{
-			mg("Quads", false, "barbell-back-squat", 2),
 			mg("Hamstrings", false, "rdl", 2),
-			mg("Glutes", false, "hip-thrust", 2),
+			mg("Glutes", false, "bulgarian-split-squat", 2),
+			mg("Quads", false, "leg-press", 2),
 			mg("Calves", false, "calf-machine", 2),
 			mg("Abs", false, "cable-crunch", 2),
 		}
 	}
 	legsB := func() []TemplateMuscleGroup {
 		return []TemplateMuscleGroup{
-			mg("Quads", false, "leg-press", 2),
+			mg("Quads", false, "barbell-back-squat", 2),
+			mg("Glutes", false, "hip-thrust", 2),
 			mg("Hamstrings", false, "seated-leg-curl", 2),
-			mg("Quads", false, "barbell-split-squat", 2),
-			mg("Calves", false, "leg-press-calves", 2),
 			mg("Abs", false, "hanging-leg-raise", 2),
+			mg("Calves", false, "standing-bodyweight-calf-raises", 2),
 		}
 	}
-	fullBodyA := func() []TemplateMuscleGroup {
+	fullBody2A := func() []TemplateMuscleGroup {
+		return []TemplateMuscleGroup{
+			mg("Chest", false, "flat-barbell-bench-press", 2),
+			mg("Triceps", false, "pushdown", 2),
+			mg("Shoulders", false, "seated-barbell-overhead-press", 2),
+			mg("Back", false, "lat-pulldown", 2),
+			mg("Hamstrings", false, "rdl", 2),
+			mg("Quads", false, "leg-press", 2),
+		}
+	}
+	fullBody2B := func() []TemplateMuscleGroup {
 		return []TemplateMuscleGroup{
 			mg("Quads", false, "barbell-back-squat", 2),
-			mg("Chest", false, "flat-barbell-bench-press", 2),
-			mg("Back", false, "barbell-row", 2),
-			mg("Hamstrings", false, "rdl", 2),
-			mg("Shoulders", false, "dumbbell-lateral-raise", 2),
-			mg("Abs", false, "cable-crunch", 2),
-		}
-	}
-	fullBodyB := func() []TemplateMuscleGroup {
-		return []TemplateMuscleGroup{
-			mg("Quads", false, "leg-press", 2),
-			mg("Chest", false, "incline-dumbbell-bench-press", 2),
-			mg("Back", false, "lat-pulldown", 2),
 			mg("Hamstrings", false, "seated-leg-curl", 2),
-			mg("Glutes", false, "hip-thrust", 2),
-			mg("Calves", false, "leg-press-calves", 2),
-			mg("Abs", false, "hanging-leg-raise", 2),
-		}
-	}
-	fullBodyC := func() []TemplateMuscleGroup {
-		return []TemplateMuscleGroup{
-			mg("Quads", false, "smith-machine-squat", 2),
-			mg("Chest", false, "dumbbell-press-low-incline", 2),
-			mg("Back", false, "seated-cable-row", 2),
-			mg("Hamstrings", false, "lying-leg-curl", 2),
-			mg("Glutes", false, "machine-glute-kickback", 2),
-			mg("Calves", false, "standing-bodyweight-calf-raises", 2),
-			mg("Abs", false, "hanging-leg-raise", 2),
+			mg("Calves", false, "calf-machine", 2),
+			mg("Back", false, "barbell-row", 2),
+			mg("Biceps", false, "barbell-curl", 2),
+			mg("Chest", false, "incline-dumbbell-bench-press", 2),
 		}
 	}
 	ppl4PushA := func() []TemplateMuscleGroup {
@@ -997,23 +961,119 @@ func buildBuiltinTemplates() []Template {
 		{ID: "day-thursday-push", Name: "Thursday", Label: "Push B", MuscleGroups: ppl4PushB()},
 		{ID: "day-friday-legs", Name: "Friday", Label: "Legs B", MuscleGroups: ppl4LegsB()},
 	}
+	// The Upper / Lower 4-Day keeps four sessions but mirrors the 4-day PPL:
+	// each upper day borrows the push and pull exercises from the matching
+	// PPL A/B day in PPL order — Upper A goes push-then-pull, Upper B
+	// pull-then-push like Thursday — with forearms omitted, and each lower
+	// day is the PPL's corresponding leg day (abs omitted).
+	ulUpperA := func() []TemplateMuscleGroup {
+		return []TemplateMuscleGroup{
+			mg("Chest", false, "flat-barbell-bench-press", 2),
+			mg("Triceps", false, "pushdown", 2),
+			mg("Shoulders", false, "seated-barbell-overhead-press", 2),
+			mg("Back", false, "pull-up", 2),
+			mg("Biceps", false, "barbell-curl", 2),
+		}
+	}
+	ulUpperB := func() []TemplateMuscleGroup {
+		return []TemplateMuscleGroup{
+			mg("Back", false, "barbell-row", 2),
+			mg("Biceps", false, "incline-dumbbell-curl", 2),
+			mg("Chest", false, "incline-dumbbell-bench-press", 2),
+			mg("Shoulders", false, "dumbbell-lateral-raise", 2),
+			mg("Triceps", false, "overhead-triceps-extension", 2),
+		}
+	}
 	upperLower4 := func(i int) []TemplateMuscleGroup {
-		return []func() []TemplateMuscleGroup{upperA, lowerA, upperB, lowerB}[i%4]()
+		return []func() []TemplateMuscleGroup{ulUpperA, ppl4LegsA, ulUpperB, ppl4LegsB}[i%4]()
 	}
-	fullBody2 := func(i int) []TemplateMuscleGroup {
-		return []func() []TemplateMuscleGroup{fullBodyA, fullBodyB}[i%2]()
-	}
-	fullBody3 := func(i int) []TemplateMuscleGroup {
-		return []func() []TemplateMuscleGroup{fullBodyA, fullBodyB, fullBodyC}[i%3]()
+	// Two fixed training days: Monday and Thursday.
+	fullBody2 := []TemplateDay{
+		{ID: "day-monday", Name: "Monday", Label: "Full Body A", MuscleGroups: fullBody2A()},
+		{ID: "day-thursday", Name: "Thursday", Label: "Full Body B", MuscleGroups: fullBody2B()},
 	}
 	ppl6 := func(i int) []TemplateMuscleGroup {
 		return []func() []TemplateMuscleGroup{pushA, pullA, legsA, pushB, pullB, legsB}[i%6]()
 	}
+	// Upper Body Emphasis 4-Day splits the week into push/pull days built from
+	// the 6-day PPL sessions (flyes, shrugs, and straight-arm pulldowns
+	// removed); each day ends with one lower-body exercise held at maintenance.
+	uePushA := func() []TemplateMuscleGroup {
+		return []TemplateMuscleGroup{
+			mg("Chest", false, "flat-barbell-bench-press", 2),
+			mg("Triceps", false, "pushdown", 2),
+			mg("Chest", false, "incline-machine-chest-press", 2),
+			mg("Shoulders", false, "seated-barbell-overhead-press", 2),
+			mgm("Calves", "calf-machine", 2),
+		}
+	}
+	uePullA := func() []TemplateMuscleGroup {
+		return []TemplateMuscleGroup{
+			mg("Back", false, "pull-up", 2),
+			mg("Back", false, "machine-chest-supported-row", 2),
+			mg("Biceps", false, "cable-ez-bar-curl", 2),
+			mg("Forearms", false, "dumbbell-wrist-curl", 2),
+			mgm("Glutes", "dumbbell-walking-lunge", 2),
+		}
+	}
+	uePushB := func() []TemplateMuscleGroup {
+		return []TemplateMuscleGroup{
+			mg("Chest", false, "incline-dumbbell-bench-press", 2),
+			mg("Chest", false, "pushup", 2),
+			mg("Shoulders", false, "dumbbell-lateral-raise", 2),
+			mg("Triceps", false, "overhead-triceps-extension", 2),
+			mgm("Quads", "barbell-back-squat", 2),
+		}
+	}
+	uePullB := func() []TemplateMuscleGroup {
+		return []TemplateMuscleGroup{
+			mg("Back", false, "barbell-row", 2),
+			mg("Biceps", false, "barbell-curl", 2),
+			mg("Back", false, "lat-pulldown", 2),
+			mg("Forearms", false, "barbell-wrist-curl", 2),
+			mgm("Hamstrings", "rdl", 2),
+		}
+	}
 	upperEmphasis4 := func(i int) []TemplateMuscleGroup {
-		return []func() []TemplateMuscleGroup{upperA, upperB, upperA, upperB}[i%4]()
+		return []func() []TemplateMuscleGroup{uePushA, uePullA, uePushB, uePullB}[i%4]()
+	}
+	// Lower Body Emphasis 4-Day mirrors the Upper Body Emphasis 4-Day: push/pull
+	// days led by lower-body work, with the upper-body exercises held at
+	// maintenance.
+	lePullA := func() []TemplateMuscleGroup {
+		return []TemplateMuscleGroup{
+			mg("Glutes", false, "deadlift", 2),
+			mg("Glutes", false, "machine-glute-kickback", 2),
+			mg("Hamstrings", false, "seated-leg-curl", 2),
+			mg("Calves", false, "calf-machine", 2),
+		}
+	}
+	lePushA := func() []TemplateMuscleGroup {
+		return []TemplateMuscleGroup{
+			mg("Quads", false, "leg-press", 2),
+			mg("Quads", false, "leg-extension", 2),
+			mg("Glutes", false, "bulgarian-split-squat", 2),
+			mgm("Chest", "flat-barbell-bench-press", 2),
+		}
+	}
+	lePullB := func() []TemplateMuscleGroup {
+		return []TemplateMuscleGroup{
+			mg("Hamstrings", false, "rdl", 2),
+			mg("Calves", false, "calf-machine", 2),
+			mgm("Back", "barbell-row", 2),
+			mgm("Biceps", "barbell-curl", 2),
+		}
+	}
+	lePushB := func() []TemplateMuscleGroup {
+		return []TemplateMuscleGroup{
+			mg("Quads", false, "barbell-back-squat", 2),
+			mg("Glutes", false, "hip-thrust", 2),
+			mg("Glutes", false, "dumbbell-walking-lunge", 2),
+			mgm("Shoulders", "machine-shoulder-press", 2),
+		}
 	}
 	lowerEmphasis4 := func(i int) []TemplateMuscleGroup {
-		return []func() []TemplateMuscleGroup{lowerA, lowerB, lowerA, lowerB}[i%4]()
+		return []func() []TemplateMuscleGroup{lePullA, lePushA, lePullB, lePushB}[i%4]()
 	}
 	tpl := func(id, name, category, sex string, days int, desc string, builder func(int) []TemplateMuscleGroup, labels []string) Template {
 		if len(labels) == 0 {
@@ -1048,13 +1108,12 @@ func buildBuiltinTemplates() []Template {
 		}
 	}
 	return []Template{
-		tpl("upper-lower-4", "Upper / Lower 4-Day", "Upper / Lower", "All", 4, "Balanced four-day upper/lower split.", upperLower4, []string{"Upper A", "Lower A", "Upper B", "Lower B"}),
+		tpl("upper-lower-4", "Upper / Lower 4-Day", "Upper / Lower", "All", 4, "Balanced four-day upper/lower split mirroring the 4-day push/pull/legs template.", upperLower4, []string{"Upper A", "Lower A", "Upper B", "Lower B"}),
 		tpl("ppl-6", "Push / Pull / Legs 6-Day", "Push / Pull / Legs", "All", 6, "High-frequency six-day push/pull/legs split.", ppl6, []string{"Push A", "Pull A", "Legs A", "Push B", "Pull B", "Legs B"}),
+		tplFixed("full-body-2", "Full Body 2-Day", "Full Body", "All", "Two-day full-body split on Monday and Thursday.", fullBody2),
 		tplFixed("ppl-4", "Push / Pull / Legs 4-Day", "Push / Pull / Legs", "All", "Four-day split pairing push and pull on Monday and Thursday, with legs on Tuesday and Friday.", ppl4),
-		tpl("full-body-2", "Full Body 2-Day", "Full Body", "All", 2, "Two-day full-body split.", fullBody2, []string{"Full Body A", "Full Body B"}),
-		tpl("full-body-3", "Full Body 3-Day", "Full Body", "All", 3, "Three-day full-body split.", fullBody3, []string{"Full Body A", "Full Body B", "Full Body C"}),
-		tpl("upper-body-emphasis-4-male", "Upper Body Emphasis 4-Day", "Upper Body", "Male", 4, "Four-day upper-body focused template.", upperEmphasis4, []string{"Upper A", "Upper B", "Upper A", "Upper B"}),
-		tpl("lower-body-emphasis-4-female", "Lower Body Emphasis 4-Day", "Lower Body", "Female", 4, "Four-day lower-body focused template.", lowerEmphasis4, []string{"Lower A", "Lower B", "Lower A", "Lower B"}),
+		tpl("upper-body-emphasis-4-male", "Upper Body Emphasis 4-Day", "Upper Body", "Male", 4, "Four-day push/pull split focused on the upper body, with lower-body work held at maintenance.", upperEmphasis4, []string{"Push A", "Pull A", "Push B", "Pull B"}),
+		tpl("lower-body-emphasis-4-female", "Lower Body Emphasis 4-Day", "Lower Body", "Female", 4, "Four-day push/pull split focused on the lower body, with upper-body work held at maintenance.", lowerEmphasis4, []string{"Pull A", "Push A", "Pull B", "Push B"}),
 	}
 }
 

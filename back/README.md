@@ -52,7 +52,7 @@ API requests share a 16 MiB body limit, gzip compression, and `no-store` respons
 
 ## Domain and progression model
 
-Built-in exercises and templates are constructed once at startup and cached. Built-in compounds default to 6–9 reps and isolations to 12–15 reps (at most +1 rep per week over a 4-week training block), all with a 5 lb default increment; templates default to 5 weeks. Templates cover standard Upper/Lower 4-day, PPL 6-day, Full Body 2/3-day, and sex-specific upper/lower emphasis 4-day splits; 4-day plans use Monday/Tuesday/Thursday/Friday.
+Built-in exercises and templates are constructed once at startup and cached. Built-in compounds default to 6–9 reps and isolations to 12–15 reps (at most +1 rep per week over a 4-week training block), all with a 5 lb default increment; templates default to 5 weeks. Templates cover standard Upper/Lower 4-day, PPL 4-day and 6-day, Full Body 2-day, and sex-specific upper/lower emphasis 4-day splits; 4-day plans use Monday/Tuesday/Thursday/Friday.
 
 ### Settings and state
 

@@ -72,7 +72,7 @@ describe("Chisel golden paths", () => {
     cy.get('[data-testid="nav-plan"]').first().click();
     cy.get("h1").should("contain", "Plan");
     cy.contains("Full Body 2-Day").should("be.visible");
-    cy.contains("Full Body 3-Day").should("be.visible");
+    cy.contains("Full Body 3-Day").should("not.exist");
     cy.contains("Lower Body Emphasis 4-Day").should("be.visible");
     cy.contains("Upper / Lower 5-Day").should("not.exist");
     cy.contains("Push / Pull / Legs 3-Day").should("not.exist");
