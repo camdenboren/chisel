@@ -363,6 +363,10 @@ func roundToIncrement(value, increment float64) float64 {
 func TargetWeight(ex MesoExercise, week, weeks int, settings Settings, intraJumpPercent float64) float64 {
 	_, base, inc := InferIntensity(ex, weeks, intraJumpPercent)
 	if ex.Maintenance || settings.IsMaintenanceMuscle(ex.Muscle) {
+		if ex.Assisted {
+			// Assistance stays where the user set it; there is nothing to ramp.
+			return roundToIncrement(ex.Base10RM, ex.WeightIncrement)
+		}
 		return roundToIncrement(ex.Base10RM*base, ex.WeightIncrement)
 	}
 	mult := base
@@ -374,6 +378,13 @@ func TargetWeight(ex MesoExercise, week, weeks int, settings Settings, intraJump
 		if mult > base+jump {
 			mult = base + jump
 		}
+	}
+	if ex.Assisted {
+		// Mirrored progression: Base10RM is the assistance weight for the target
+		// reps (e.g. an assisted pullup machine), and getting stronger means
+		// *less* assistance. Start at Base10RM and shed the same weekly amount
+		// a normal lift would add.
+		return roundToIncrement(ex.Base10RM-(mult-base)*ex.Base10RM, ex.WeightIncrement)
 	}
 	return roundToIncrement(ex.Base10RM*mult, ex.WeightIncrement)
 }
@@ -423,7 +434,18 @@ func weeklyTargetWeightJumpPercent(ex MesoExercise, week, weeks int, settings Se
 	}
 	prevWeight := TargetWeight(ex, week-1, weeks, settings, intraJumpPercent)
 	curWeight := TargetWeight(ex, week, weeks, settings, intraJumpPercent)
-	if prevWeight <= 0 || curWeight <= prevWeight {
+	if prevWeight <= 0 {
+		return 0
+	}
+	if ex.Assisted {
+		// For assisted exercises the weight counts down, so the gated jump is
+		// the relative weekly reduction in assistance.
+		if curWeight >= prevWeight {
+			return 0
+		}
+		return (prevWeight - curWeight) / prevWeight * 100
+	}
+	if curWeight <= prevWeight {
 		return 0
 	}
 	return (curWeight - prevWeight) / prevWeight * 100
@@ -567,7 +589,12 @@ func HydrateTargets(m *Mesocycle, settings Settings) {
 				deload := isDeloadWeek(m.Weeks, week.Week)
 				tw := TargetWeight(*ex, week.Week, m.Weeks, settings, m.IntraJumpPercent)
 				if deload && shouldCutDeloadWeight(m.DeloadWeightCut, di, len(m.Days)) {
-					tw = roundToIncrement(tw/2, ex.WeightIncrement)
+					if ex.Assisted {
+						// Less assistance is harder, so a deload *adds* assistance.
+						tw = roundToIncrement(tw*2, ex.WeightIncrement)
+					} else {
+						tw = roundToIncrement(tw/2, ex.WeightIncrement)
+					}
 				}
 				trir := TargetRIR(*ex, week.Week, m.Weeks, settings)
 				setCount := ex.Sets
@@ -700,6 +727,7 @@ type DraftMuscleGroup struct {
 	WeightIncrement    float64 `json:"weightIncrement,omitempty"`
 	IntensityTechnique string  `json:"intensityTechnique,omitempty"`
 	Maintenance        bool    `json:"maintenance,omitempty"`
+	Assisted           bool    `json:"assisted,omitempty"`
 }
 
 type DraftDay struct {
@@ -842,6 +870,7 @@ func CreateMesocycleFromDraft(req CreateMesocycleRequest, state State) Mesocycle
 				RepEnd:          dg.RepEnd,
 				Base10RM:        dg.Base10RM,
 				WeightIncrement: dg.WeightIncrement,
+				Assisted:        dg.Assisted,
 			})
 			if strings.TrimSpace(dg.ExerciseID) == "" && strings.TrimSpace(dg.ExerciseName) == "" {
 				continue
@@ -908,6 +937,7 @@ func CreateMesocycleFromDraft(req CreateMesocycleRequest, state State) Mesocycle
 				RIREnd:             rir.End,
 				IntensityTechnique: dg.IntensityTechnique,
 				Maintenance:        dg.Maintenance,
+				Assisted:           dg.Assisted || def.Assisted,
 				Sets:               sets,
 			}
 			if me.Muscle == "" {
@@ -950,6 +980,23 @@ func nextProgressionTargets(pe MesoExercise, jump float64) (base10RM float64, re
 		return base10RM, repStart, repEnd
 	}
 	label, _, _ := InferIntensity(pe, 1, 0)
+	if pe.Assisted {
+		// Mirrored progression: shed assistance between mesocycles when the
+		// jump survives rounding; otherwise add reps at the same assistance.
+		if label == "Heavy" {
+			delta := math.Max(2.5, base10RM*jump/100)
+			reduced := base10RM - delta
+			if reduced < pe.WeightIncrement {
+				reduced = pe.WeightIncrement
+			}
+			return roundToIncrement(reduced, pe.WeightIncrement), repStart, repEnd
+		}
+		candidate := roundToIncrement(base10RM*(1-jump/100), pe.WeightIncrement)
+		if candidate < base10RM {
+			return candidate, repStart, repEnd
+		}
+		return base10RM, repStart + 1, repEnd + 1
+	}
 	lightRange := repEnd >= 20
 	if lightRange {
 		candidate := roundToIncrement(base10RM*(1+jump/100), pe.WeightIncrement)

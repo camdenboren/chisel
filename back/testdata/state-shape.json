@@ -17,6 +17,7 @@
       "base10rm": 80,
       "weightIncrement": 5,
       "isCompound": false,
+      "assisted": false,
       "custom": true
     }
   ],
@@ -48,7 +49,8 @@
               "base10rm": 185,
               "weightIncrement": 5,
               "intensityTechnique": "Dropset",
-              "maintenance": false
+              "maintenance": false,
+              "assisted": false
             }
           ]
         }
@@ -91,7 +93,8 @@
               "base10rm": 185,
               "weightIncrement": 5,
               "intensityTechnique": "Rest-pause",
-              "maintenance": false
+              "maintenance": false,
+              "assisted": false
             }
           ],
           "exercises": [
@@ -115,6 +118,7 @@
               "rirEnd": 0,
               "intensityTechnique": "Dropset",
               "maintenance": false,
+              "assisted": false,
               "sets": 2,
               "notes": "Exercise notes",
               "intensityLabel": "Heavy",

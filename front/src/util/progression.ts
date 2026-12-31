@@ -617,6 +617,17 @@ export function targetWeight(
     settings,
     intraJumpPercent,
   );
+  if (ex.assisted) {
+    // Mirrored progression: Base10RM is the assistance weight for the target
+    // reps (e.g. an assisted pullup machine), and getting stronger means
+    // *less* assistance. Start at Base10RM and shed the same weekly amount
+    // a normal lift would add.
+    const { base } = inferIntensity(ex, weeks, intraJumpPercent);
+    return roundToIncrement(
+      ex.base10rm - (mult - base) * ex.base10rm,
+      ex.weightIncrement,
+    );
+  }
   return roundToIncrement(ex.base10rm * mult, ex.weightIncrement);
 }
 
@@ -636,7 +647,14 @@ function weeklyTargetWeightJumpPercent(
     intraJumpPercent,
   );
   const curWeight = targetWeight(ex, week, weeks, settings, intraJumpPercent);
-  if (prevWeight <= 0 || curWeight <= prevWeight) return 0;
+  if (prevWeight <= 0) return 0;
+  if (ex.assisted) {
+    // For assisted exercises the weight counts down, so the gated jump is
+    // the relative weekly reduction in assistance.
+    if (curWeight >= prevWeight) return 0;
+    return ((prevWeight - curWeight) / prevWeight) * 100;
+  }
+  if (curWeight <= prevWeight) return 0;
   return ((curWeight - prevWeight) / prevWeight) * 100;
 }
 
@@ -807,7 +825,11 @@ export function hydrateTargets(m: Mesocycle, settingsInput: Settings): void {
           deload &&
           shouldCutDeloadWeight(m.deloadWeightCut, dayIdx, m.days.length)
         ) {
-          tw = roundToIncrement(tw / 2, ex.weightIncrement);
+          // Less assistance is harder, so a deload *adds* assistance.
+          tw = roundToIncrement(
+            ex.assisted ? tw * 2 : tw / 2,
+            ex.weightIncrement,
+          );
         }
         const trir = targetRIR(ex, week.week, m.weeks, settings);
         const setCount =
@@ -1043,6 +1065,7 @@ export function createMesocycleFromDraft(
             rirEnd: range.end,
             intensityTechnique: dg.intensityTechnique || "",
             maintenance: !!dg.maintenance,
+            assisted: !!dg.assisted || !!def.assisted,
             sets: Math.max(1, dg.sets || 2),
             weightIncrement:
               dg.weightIncrement && dg.weightIncrement > 0
@@ -1245,6 +1268,7 @@ export function updateMesocycleFromDraft(
             rirEnd: range.end,
             intensityTechnique: dg.intensityTechnique || "",
             maintenance: !!dg.maintenance,
+            assisted: !!dg.assisted || !!source.assisted,
             sets: Math.max(1, dg.sets || 2),
             weightIncrement:
               dg.weightIncrement && dg.weightIncrement > 0
@@ -1287,6 +1311,27 @@ function nextProgressionTargets(
   let repEnd = ex.repEnd;
   if (base10rm <= 0) return { base10rm, repStart, repEnd };
   const label = inferIntensity(ex, 1).label;
+  if (ex.assisted) {
+    // Mirrored progression: shed assistance between mesocycles when the
+    // jump survives rounding; otherwise add reps at the same assistance.
+    if (label === "Heavy") {
+      const delta = Math.max(2.5, (base10rm * jump) / 100);
+      const reduced = Math.max(base10rm - delta, ex.weightIncrement);
+      return {
+        base10rm: roundToIncrement(reduced, ex.weightIncrement),
+        repStart,
+        repEnd,
+      };
+    }
+    const candidate = roundToIncrement(
+      base10rm * (1 - jump / 100),
+      ex.weightIncrement,
+    );
+    if (candidate < base10rm) {
+      return { base10rm: candidate, repStart, repEnd };
+    }
+    return { base10rm, repStart: repStart + 1, repEnd: repEnd + 1 };
+  }
   if (repEnd >= 20) {
     let candidate = roundToIncrement(
       base10rm * (1 + jump / 100),

@@ -181,6 +181,57 @@ func TestNextMesocycleProgression(t *testing.T) {
 	}
 }
 
+func TestAssistedReverseProgression(t *testing.T) {
+	state := DefaultState()
+	m := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name: "Assisted", Goal: "bulk", Units: "lb", Weeks: 5,
+		DeloadWeightCut: "full",
+		Days: []DraftDay{{Name: "Monday", MuscleGroups: []DraftMuscleGroup{
+			// No explicit draft flag: the built-in definition carries it.
+			{Muscle: "Back", ExerciseID: "assisted-normal-grip-pullup", Sets: 2, Base10RM: 90, WeightIncrement: 2.5},
+			{Muscle: "Biceps", ExerciseID: "preacher-curl", Sets: 2, Base10RM: 90, WeightIncrement: 10, Assisted: true},
+		}}},
+	}, state)
+	ex := m.Days[0].Exercises[0]
+	if !ex.Assisted {
+		t.Fatalf("draft assisted flag should carry into the mesocycle exercise")
+	}
+	// Assistance counts down from the base by the same weekly ramp a normal
+	// lift would add, and the deload *doubles* assistance instead of halving.
+	wantWeights := []float64{90, 87.5, 85, 82.5, 180}
+	for i, want := range wantWeights {
+		if got := ex.Weeks[i].Sets[0].TargetWeight; got != want {
+			t.Fatalf("assisted week %d target weight = %v, want %v", i+1, got, want)
+		}
+	}
+	// Weekly reductions stay under the 5% cutoff, so planned reps advance.
+	wantReps := []int{6, 7, 8, 9, 3}
+	for i, want := range wantReps {
+		if got := ex.Weeks[i].Sets[0].TargetReps; got != want {
+			t.Fatalf("assisted week %d target reps = %d, want %d", i+1, got, want)
+		}
+	}
+
+	// Inter-mesocycle mirror: Heavy sheds assistance; Moderate adds reps when
+	// the percentage cut rounds flat.
+	m.InterJumpPercent = 5
+	next := NextMesocycle(m, state.Settings)
+	pullup := next.Days[0].Exercises[0]
+	if pullup.Base10RM != 85 {
+		t.Fatalf("assisted heavy base should drop 90 -> 85, got %v", pullup.Base10RM)
+	}
+	if pullup.RepStart != 6 || pullup.RepEnd != 9 {
+		t.Fatalf("assisted heavy should keep reps: %d-%d", pullup.RepStart, pullup.RepEnd)
+	}
+	curl := next.Days[0].Exercises[1]
+	if curl.Base10RM != 90 {
+		t.Fatalf("assisted moderate with flat rounding should keep weight, got %v", curl.Base10RM)
+	}
+	if curl.RepStart != 13 || curl.RepEnd != 16 {
+		t.Fatalf("assisted moderate should add reps: %d-%d, want 13-16", curl.RepStart, curl.RepEnd)
+	}
+}
+
 func TestTargetRIRFailureIsDistinctFromZero(t *testing.T) {
 	state := DefaultState()
 	state.Settings.CompoundRIR = RIRRange{Start: 3, End: -1}

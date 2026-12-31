@@ -2,7 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import * as React from "react";
-import { Plus, MoreVertical, Pencil, Trash2, Copy } from "lucide-react";
+import {
+  Plus,
+  MoreVertical,
+  Pencil,
+  Trash2,
+  Copy,
+  TrendingDown,
+} from "lucide-react";
 import type { Exercise } from "@/util/types";
 import { MUSCLE_GROUPS } from "@/util/types";
 import { Button } from "@/comp/ui/button";
@@ -45,6 +52,7 @@ const emptyExercise = (): Partial<Exercise> => ({
   base10rm: 50,
   weightIncrement: 5,
   isCompound: false,
+  assisted: false,
   notes: "",
 });
 
@@ -82,6 +90,14 @@ function ExerciseCard({
           <Badge variant="outline">
             {ex.isCompound ? "Compound" : "Isolation"}
           </Badge>
+          {ex.assisted && (
+            <Badge
+              variant="outline"
+              title="Assisted machine — logged weight counts down as you get stronger"
+            >
+              <TrendingDown /> Assisted
+            </Badge>
+          )}
           <Badge variant="outline">{builtIn ? "Built-in" : "Saved"}</Badge>
         </div>
       </button>
@@ -219,6 +235,7 @@ export function ExercisesView({
       base10rm: ex.base10rm,
       weightIncrement: ex.weightIncrement,
       isCompound: ex.isCompound,
+      assisted: ex.assisted,
     });
     setSecondary((ex.secondaryMuscles || []).join(", "));
     setError("");
@@ -477,7 +494,14 @@ export function ExercisesView({
                 checked={!!form.isCompound}
                 onCheckedChange={(v) => setForm({ ...form, isCompound: !!v })}
               />
-              Compound movement (heavier load progression)
+              Compound movement
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={!!form.assisted}
+                onCheckedChange={(v) => setForm({ ...form, assisted: !!v })}
+              />
+              Assisted movement (weight counts down as you get stronger)
             </label>
             <div className="space-y-1.5">
               <Label>Video URL (YouTube or direct video, optional)</Label>

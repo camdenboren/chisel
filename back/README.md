@@ -68,6 +68,8 @@ Intensity is inferred from starting reps rather than chosen manually:
 
 The final week of a multi-week mesocycle is a deload (`trainingWeeks = weeks - 1`). Weight targets are `base10RM × multiplier`, rounded to the exercise increment. The multiplier ramps across training weeks according to the mesocycle’s intra-mesocycle percentage (`intraJumpPercent / 100 / (trainingWeeks - 1)` per week, capped at `base + intraJumpPercent / 100`), so the configured weekly ramp is reached on the final training week. Maintenance exercises/muscles stay at the base multiplier.
 
+**Assisted exercises** are an exercise-definition property (like `isCompound`), chosen when creating/editing an exercise or via the workout menu; the built-in assisted pullup/dip machines are pre-flagged. They mirror the algorithm: `base10RM` is the starting _assistance_ weight, week 1 starts at `base10RM`, and each training week sheds the same amount a normal lift would add (`base10RM − (multiplier − base) × base10RM`). The rep-increase cutoff compares against the relative weekly _reduction_ in assistance. A deload weight cut _doubles_ the assistance instead of halving it (less assistance is harder), and maintenance assisted exercises stay at `base10RM`.
+
 ### Reps and sets
 
 `TargetReps` computes the first-set rep target by interpolating `repStart → repEnd` with `ceil` across training weeks. Maintenance and single-week/single-rep-range exercises stay constant.
@@ -78,7 +80,7 @@ The final week of a multi-week mesocycle is a deload (`trainingWeeks = weeks - 1
 - Planned rep increases only apply when the week-over-week target weight jump (after increment rounding) is at most the exercise intensity's cutoff in `addRepMaxJumpPercents` (default `5%` for all intensities). Larger jumps add weight only.
 - Each set index autoregulates independently across training weeks: a week’s set target is the previous week’s effective reps for that same set plus the planned delta for that set, so a manual override on set 2 week 3 carries into set 2 week 4 without affecting set 1.
 - Auto-managed reps (zero or equal to their old target) update to new targets; manual overrides are preserved. `ignoreForProgression` lets a manual override stay local to its set instead of carrying into later weeks.
-- Deload week reuses week 1's set count, halves each week-1 set's effective reps independently (with per-set manual progression deltas preserved), uses week 1's target weight, and optionally halves the weight for the full week or the second half of days. Deload feedback is ignored by set recommendations and skipped by `latestFeedback`.
+- Deload week reuses week 1's set count, halves each week-1 set's effective reps independently (with per-set manual progression deltas preserved), uses week 1's target weight, and optionally halves the weight for the full week or the second half of days (assisted exercises double their assistance instead). Deload feedback is ignored by set recommendations and skipped by `latestFeedback`.
 
 ### RIR and biofeedback
 
@@ -95,6 +97,7 @@ The final week of a multi-week mesocycle is a deload (`trainingWeeks = weeks - 1
   - **Heavy** (`repStart < 10`, range below Light): increase `base10RM` by `max(2.5, pct × base10RM)`, rounded to increment; reps stay unchanged.
   - **Moderate** (`repStart 10–19`, range below Light): double progression—apply the percentage to `base10RM` and round to increment; if the weight increases, reps stay unchanged, and if rounding leaves the weight flat, add 1 rep instead.
   - **Light** (`repEnd >= 20`): if the weight increases and the range is crossing into Light (`repStart < 20`), re-estimate reps downward with Epley; once already Light, weight increases keep reps unchanged (e.g. 23 stays 23), while a rounded-away increase forces one weight increment and re-estimates reps downward instead of adding a rep.
+- **Assisted** exercises mirror the tiers: Heavy reduces `base10RM` by `max(2.5, pct × base10RM)` (floored at one increment) with reps unchanged; Moderate/Light reduce `base10RM` by the percentage when the cut survives increment rounding, otherwise add 1 rep at the same assistance.
 
 The new mesocycle is then hydrated with its intra-mesocycle ramp percentage and current settings.
 

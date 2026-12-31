@@ -177,6 +177,85 @@
       }
     },
     {
+      "name": "assisted pullup counts assistance down",
+      "exercise": {
+        "id": "assisted-pullup",
+        "exerciseId": "",
+        "name": "Assisted Normal Grip Pullup",
+        "muscle": "Back",
+        "equipment": "Machine",
+        "repStart": 6,
+        "repEnd": 9,
+        "base10rm": 90,
+        "weightIncrement": 2.5,
+        "isCompound": true,
+        "assisted": true,
+        "sets": 2,
+        "weeks": []
+      },
+      "settings": {
+        "units": "lb",
+        "goal": "bulk",
+        "intraJumpPercents": {
+          "bulk": 7.5,
+          "cut": 5,
+          "maintenance": 0
+        },
+        "interJumpPercents": {
+          "bulk": 5,
+          "cut": 2.5,
+          "maintenance": 0
+        },
+        "maintenanceMuscles": [],
+        "theme": "dark",
+        "mesocycleWeeks": 5,
+        "deloadWeightCut": "none",
+        "addRepMaxJumpPercents": {
+          "heavy": 5,
+          "moderate": 5,
+          "light": 5
+        },
+        "compoundRir": {
+          "start": 3,
+          "end": 0,
+          "configured": true
+        },
+        "isolationRir": {
+          "start": 3,
+          "end": 0,
+          "configured": true
+        }
+      },
+      "weeks": 5,
+      "intraJumpPercent": 7.5,
+      "want": {
+        "label": "Heavy",
+        "baseMultiplier": 0.95,
+        "weeklyIncrement": 0.025,
+        "weights": [
+          90,
+          87.5,
+          85,
+          82.5,
+          90
+        ],
+        "reps": [
+          6,
+          7,
+          8,
+          9,
+          3
+        ],
+        "rirs": [
+          3,
+          2,
+          1,
+          0,
+          3
+        ]
+      }
+    },
+    {
       "name": "moderate ramp",
       "exercise": {
         "id": "moderate",

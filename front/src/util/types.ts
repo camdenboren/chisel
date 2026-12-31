@@ -20,6 +20,7 @@ export interface Exercise {
   base10rm: number;
   weightIncrement: number;
   isCompound: boolean;
+  assisted?: boolean;
   custom?: boolean;
 }
 
@@ -36,6 +37,7 @@ export interface TemplateMuscleGroup {
   weightIncrement?: number;
   intensityTechnique?: string;
   maintenance?: boolean;
+  assisted?: boolean;
 }
 
 export interface TemplateDay {
@@ -104,6 +106,7 @@ export interface MesoExercise {
   rirEnd?: number;
   intensityTechnique?: string;
   maintenance?: boolean;
+  assisted?: boolean;
   sets: number;
   notes?: string;
   intensityLabel?: string;
@@ -190,6 +193,7 @@ export interface DraftMuscleGroup {
   weightIncrement?: number;
   intensityTechnique?: string;
   maintenance?: boolean;
+  assisted?: boolean;
 }
 
 export interface DraftDay {

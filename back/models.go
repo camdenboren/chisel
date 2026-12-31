@@ -22,6 +22,7 @@ type Exercise struct {
 	Base10RM         float64  `json:"base10rm"`
 	WeightIncrement  float64  `json:"weightIncrement"`
 	IsCompound       bool     `json:"isCompound"`
+	Assisted         bool     `json:"assisted,omitempty"`
 	Custom           bool     `json:"custom,omitempty"`
 }
 
@@ -57,6 +58,7 @@ type TemplateMuscleGroup struct {
 	WeightIncrement    float64 `json:"weightIncrement,omitempty"`
 	IntensityTechnique string  `json:"intensityTechnique,omitempty"`
 	Maintenance        bool    `json:"maintenance,omitempty"`
+	Assisted           bool    `json:"assisted,omitempty"`
 }
 
 type Mesocycle struct {
@@ -104,6 +106,7 @@ type MesoExercise struct {
 	RIREnd              int            `json:"rirEnd,omitempty"`
 	IntensityTechnique  string         `json:"intensityTechnique,omitempty"`
 	Maintenance         bool           `json:"maintenance,omitempty"`
+	Assisted            bool           `json:"assisted,omitempty"`
 	Sets                int            `json:"sets"`
 	Notes               string         `json:"notes,omitempty"`
 	IntensityLabel      string         `json:"intensityLabel,omitempty"`
@@ -259,6 +262,15 @@ func ex(id, name, muscle, equipment string, base10RM float64, compound bool, sec
 	}
 }
 
+// assistedEx builds a catalog entry for machines where the logged weight is
+// assistance that counts down as the lifter gets stronger (e.g. assisted
+// pullups), mirroring the weight progression algorithm.
+func assistedEx(id, name, muscle, equipment string, base10RM float64, compound bool, secondary ...string) Exercise {
+	e := ex(id, name, muscle, equipment, base10RM, compound, secondary...)
+	e.Assisted = true
+	return e
+}
+
 // buildBuiltinExercises constructs the bundled exercise library once at startup.
 //
 // It contains every unique exercise from the RP Strength muscle-specific
@@ -301,10 +313,10 @@ func buildBuiltinExercises() []Exercise {
 		ex("wide-grip-bench-press", "Wide Grip Bench Press", "Chest", "Barbell", 135, true, "Shoulders", "Triceps"),
 
 		// Back
-		ex("assisted-normal-grip-pullup", "Assisted Normal Grip Pullup", "Back", "Machine", 120, true, "Biceps"),
-		ex("assisted-parallel-pullup", "Assisted Parallel Pullup", "Back", "Machine", 120, true, "Biceps"),
-		ex("assisted-underhand-pullup", "Assisted Underhand Pullup", "Back", "Machine", 120, true, "Biceps"),
-		ex("assisted-wide-grip-pullup", "Assisted Wide Grip Pullup", "Back", "Machine", 120, true, "Biceps"),
+		assistedEx("assisted-normal-grip-pullup", "Assisted Normal Grip Pullup", "Back", "Machine", 120, true, "Biceps"),
+		assistedEx("assisted-parallel-pullup", "Assisted Parallel Pullup", "Back", "Machine", 120, true, "Biceps"),
+		assistedEx("assisted-underhand-pullup", "Assisted Underhand Pullup", "Back", "Machine", 120, true, "Biceps"),
+		assistedEx("assisted-wide-grip-pullup", "Assisted Wide Grip Pullup", "Back", "Machine", 120, true, "Biceps"),
 		ex("barbell-row", "Barbell Bent Over Row", "Back", "Barbell", 145, true, "Biceps", "Traps"),
 		ex("barbell-row-to-chest", "Barbell Row to Chest", "Back", "Barbell", 135, true, "Biceps"),
 		ex("cambered-bar-row", "Cambered Bar Row", "Back", "Barbell", 135, true, "Biceps"),
@@ -368,7 +380,7 @@ func buildBuiltinExercises() []Exercise {
 
 		// Triceps
 		ex("barbell-triceps-overhead-extension", "Barbell Triceps Overhead Extension", "Triceps", "Barbell", 60, false),
-		ex("assisted-dip", "Assisted Dip", "Triceps", "Machine", 150, true, "Chest", "Shoulders"),
+		assistedEx("assisted-dip", "Assisted Dip", "Triceps", "Machine", 150, true, "Chest", "Shoulders"),
 		ex("barbell-skullcrusher", "Barbell Skullcrusher", "Triceps", "Barbell", 52.5, false),
 		ex("overhead-triceps-extension", "Cable Overhead Triceps Extension", "Triceps", "Cable", 50, false),
 		ex("cable-single-arm-pushdown", "Cable Single Arm Pushdown", "Triceps", "Cable", 30, false),

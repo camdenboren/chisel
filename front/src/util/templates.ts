@@ -33,6 +33,7 @@ export function templateToDraftDays(
         weightIncrement: g.weightIncrement || def?.weightIncrement || 5,
         intensityTechnique: g.intensityTechnique || "",
         maintenance: g.maintenance || false,
+        assisted: g.assisted || false,
       };
     }),
   }));
@@ -56,6 +57,7 @@ export function mesocycleToDraftDays(meso: Mesocycle): DraftDay[] {
       weightIncrement: ex.weightIncrement,
       intensityTechnique: ex.intensityTechnique || "",
       maintenance: !!ex.maintenance,
+      assisted: !!ex.assisted,
     })),
   }));
 }

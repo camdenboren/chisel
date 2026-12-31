@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   calculateSets,
+  createMesocycleFromDraft,
   estimateRepsAtWeight,
   hydrateTargets,
   inferIntensity,
@@ -22,6 +23,7 @@ import {
 import { mesocycleToDraftDays } from "../src/util/templates.ts";
 import type {
   CreateMesocycleRequest,
+  Exercise,
   Mesocycle,
   MesoExercise,
   Settings,
@@ -221,6 +223,99 @@ test("incomplete biofeedback never recommends or applies set changes", () => {
   };
   const next = nextMesocycle(nextMeso, nextSettings);
   assert.equal(next.days[0].exercises[0].sets, partialEx.sets);
+});
+
+test("assisted exercises count the weight down", () => {
+  const settings = normalizeSettings({});
+  const state: State = {
+    schemaVersion: 1,
+    revision: 0,
+    customExercises: [],
+    templates: [],
+    mesocycles: [],
+    settings,
+  };
+  const library: Exercise[] = [
+    {
+      id: "assisted-normal-grip-pullup",
+      name: "Assisted Normal Grip Pullup",
+      muscle: "Back",
+      equipment: "Machine",
+      repStart: 6,
+      repEnd: 9,
+      base10rm: 120,
+      weightIncrement: 5,
+      isCompound: true,
+      assisted: true,
+    },
+    {
+      id: "preacher-curl",
+      name: "Machine Preacher Curl",
+      muscle: "Biceps",
+      equipment: "Machine",
+      repStart: 12,
+      repEnd: 15,
+      base10rm: 50,
+      weightIncrement: 5,
+      isCompound: false,
+    },
+  ];
+  const m = createMesocycleFromDraft(
+    {
+      name: "Assisted",
+      goal: "bulk",
+      units: "lb",
+      weeks: 5,
+      deloadWeightCut: "full",
+      days: [
+        {
+          name: "Monday",
+          muscleGroups: [
+            {
+              muscle: "Back",
+              exerciseId: "assisted-normal-grip-pullup",
+              exerciseName: "Assisted Normal Grip Pullup",
+              sets: 2,
+              base10rm: 90,
+              weightIncrement: 2.5,
+            },
+            {
+              muscle: "Biceps",
+              exerciseId: "preacher-curl",
+              exerciseName: "Machine Preacher Curl",
+              sets: 2,
+              base10rm: 90,
+              weightIncrement: 10,
+              assisted: true,
+            },
+          ],
+        },
+      ],
+    },
+    state,
+    library,
+  );
+  const ex = m.days[0].exercises[0];
+  assert.ok(ex.assisted);
+  assert.deepEqual(
+    ex.weeks.map((week) => week.sets[0].targetWeight),
+    [90, 87.5, 85, 82.5, 180],
+  );
+  assert.deepEqual(
+    ex.weeks.map((week) => week.sets[0].targetReps),
+    [6, 7, 8, 9, 3],
+  );
+
+  m.interJumpPercent = 5;
+  const next = nextMesocycle(m, settings);
+  const pullup = next.days[0].exercises[0];
+  assert.equal(pullup.base10rm, 85);
+  assert.equal(pullup.repStart, 6);
+  assert.equal(pullup.repEnd, 9);
+  const curl = next.days[0].exercises[1];
+  assert.equal(curl.base10rm, 90);
+  assert.equal(curl.repStart, 13);
+  assert.equal(curl.repEnd, 16);
 });
 
 test("reset helpers clear set logs, feedback, and mesocycle progress", () => {

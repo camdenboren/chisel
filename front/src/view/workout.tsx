@@ -18,6 +18,7 @@ import {
   Flag,
   RotateCcw,
   Weight,
+  TrendingDown,
   CalendarDays,
   AlertTriangle,
   NotebookPen,
@@ -1112,6 +1113,22 @@ export function WorkoutView({
                         {ex.maintenance
                           ? "Unset maintenance"
                           : "Set maintenance"}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() =>
+                          updateExercise(
+                            ei,
+                            (e) => {
+                              e.assisted = !e.assisted;
+                            },
+                            true,
+                          )
+                        }
+                      >
+                        <TrendingDown className="size-4" />{" "}
+                        {ex.assisted
+                          ? "Unset assisted progression"
+                          : "Set assisted progression"}
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         onSelect={() =>
