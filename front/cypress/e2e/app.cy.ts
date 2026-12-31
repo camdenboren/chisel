@@ -155,6 +155,49 @@ describe("Chisel golden paths", () => {
     cy.get('[data-testid="weight-input"]').first().should("have.value", "185");
   });
 
+  it("skips the automatic biofeedback prompt when set progression is disabled", () => {
+    const email = `no-fb-${unique()}@example.com`;
+    let token = "";
+    cy.registerAccount(email, "password123", "No Feedback User").then(
+      (body) => {
+        token = body.token;
+      },
+    );
+    cy.then(() =>
+      seedMeso(token, {
+        name: "Fixed Sets Meso",
+        goal: "bulk",
+        units: "lb",
+        weeks: 4,
+        disableSetProgression: true,
+        days: [
+          {
+            name: "Monday",
+            muscleGroups: [
+              {
+                muscle: "Chest",
+                exerciseId: "flat-barbell-bench-press",
+                sets: 2,
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    cy.visit("/");
+    cy.get('[data-testid="workout-view"]', { timeout: 15000 }).should(
+      "be.visible",
+    );
+    cy.get('[data-testid="log-button"]').first().click();
+    cy.get('[data-testid="log-button"]').eq(1).click();
+    cy.get('[role="dialog"]').should("not.exist");
+    cy.contains("Feedback saved").should("not.exist");
+    // The manual feedback button stays available.
+    cy.get('[data-testid="exercise-feedback-button"]').first().click();
+    cy.contains("Feedback", { timeout: 10000 }).should("be.visible");
+    cy.get('[data-testid="previous-set-recommendation"]').should("not.exist");
+  });
+
   it("prompts before applying manual weight changes to future workouts", () => {
     const email = `correct-${unique()}@example.com`;
     let token = "";

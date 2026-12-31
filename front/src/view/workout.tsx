@@ -1144,10 +1144,14 @@ export function WorkoutView({
                               (candidate, index) =>
                                 index === si || candidate.done,
                             );
+                          // Biofeedback only drives set-count recommendations,
+                          // so mesocycles with set progression disabled skip
+                          // the automatic prompt once the sets are checked off.
                           if (
                             completesExercise &&
                             !week.feedback &&
-                            feedbackMode !== "none"
+                            feedbackMode !== "none" &&
+                            !meso.disableSetProgression
                           ) {
                             setFeedbackTarget({ dayIdx, exIdx: ei });
                           }
