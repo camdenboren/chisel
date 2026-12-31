@@ -92,6 +92,7 @@ type BuilderState = {
   initialDisableSetProgression?: boolean;
   initialCompoundRir?: RIRRange;
   initialIsolationRir?: RIRRange;
+  initialCustomRir?: boolean;
   templateCategory?: string;
   templateSex?: string;
   templateDescription?: string;
@@ -545,6 +546,7 @@ export default function App() {
       initialDisableSetProgression: meso.disableSetProgression ?? false,
       initialCompoundRir: meso.compoundRir,
       initialIsolationRir: meso.isolationRir,
+      initialCustomRir: meso.customRir,
       editingMesoId: meso.id,
       key: Date.now(),
     });
@@ -807,6 +809,7 @@ export default function App() {
         initialDisableSetProgression={builder.initialDisableSetProgression}
         initialCompoundRir={builder.initialCompoundRir}
         initialIsolationRir={builder.initialIsolationRir}
+        initialCustomRir={builder.initialCustomRir}
         editingMesocycle={!!builder.editingMesoId}
         settings={state.settings}
         library={library}

@@ -367,6 +367,11 @@ func TestCreateMesocycleRIROverrides(t *testing.T) {
 	if m.IsolationRIR == nil || *m.IsolationRIR != (RIRRange{Start: 4, End: 2, Configured: true}) {
 		t.Fatalf("isolation override = %+v, want 4→2", m.IsolationRIR)
 	}
+	// The overrides diverge from the 3→0 settings defaults, so the mesocycle
+	// is flagged custom at creation.
+	if m.CustomRIR == nil || !*m.CustomRIR {
+		t.Fatalf("custom flag = %v, want true for diverging overrides", m.CustomRIR)
+	}
 
 	bench := m.Days[0].Exercises[0]
 	curl := m.Days[0].Exercises[1]
@@ -400,15 +405,21 @@ func TestCreateMesocycleRIROverrides(t *testing.T) {
 		t.Fatalf("bench deload target RIR = %d, want 1", got)
 	}
 
-	// Without overrides the mesocycle follows the global settings.
+	// Without overrides the new mesocycle snapshots the global 3→0 settings.
 	plain := CreateMesocycleFromDraft(CreateMesocycleRequest{
 		Name: "Plain", Weeks: 5,
 		Days: []DraftDay{{Name: "Monday", MuscleGroups: []DraftMuscleGroup{
 			{Muscle: "Chest", ExerciseID: "flat-barbell-bench-press", Sets: 2},
 		}}},
 	}, state)
-	if plain.CompoundRIR != nil || plain.IsolationRIR != nil {
-		t.Fatalf("plain mesocycle should have no RIR overrides")
+	if plain.CompoundRIR == nil || *plain.CompoundRIR != (RIRRange{Start: 3, End: 0, Configured: true}) {
+		t.Fatalf("plain compound RIR = %+v, want snapshotted 3→0", plain.CompoundRIR)
+	}
+	if plain.IsolationRIR == nil || *plain.IsolationRIR != (RIRRange{Start: 3, End: 0, Configured: true}) {
+		t.Fatalf("plain isolation RIR = %+v, want snapshotted 3→0", plain.IsolationRIR)
+	}
+	if plain.CustomRIR == nil || *plain.CustomRIR {
+		t.Fatalf("plain custom flag = %v, want false (ranges match settings defaults)", plain.CustomRIR)
 	}
 	bench = plain.Days[0].Exercises[0]
 	if bench.RIRStart != 3 || bench.RIREnd != 0 {
@@ -422,6 +433,169 @@ func TestCreateMesocycleRIROverrides(t *testing.T) {
 	}
 	if next.IsolationRIR == nil || *next.IsolationRIR != (RIRRange{Start: 4, End: 2, Configured: true}) {
 		t.Fatalf("next isolation override = %+v, want carried-over 4→2", next.IsolationRIR)
+	}
+	if next.CustomRIR == nil || !*next.CustomRIR {
+		t.Fatalf("next custom flag = %v, want true (carried-over ranges diverge from defaults)", next.CustomRIR)
+	}
+}
+
+// Settings edits must never retroactively change an existing mesocycle: it
+// runs on the values it snapshotted at creation, even when HydrateTargets is
+// called again with changed settings.
+func TestSettingsEditsDoNotAffectExistingMesocycles(t *testing.T) {
+	state := DefaultState()
+	m := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name: "Frozen", Weeks: 5,
+		Days: []DraftDay{{Name: "Monday", MuscleGroups: []DraftMuscleGroup{
+			{Muscle: "Chest", ExerciseID: "flat-barbell-bench-press", Sets: 2},
+			{Muscle: "Biceps", ExerciseID: "barbell-curl", Sets: 2},
+		}}},
+	}, state)
+	// Capture the frozen targets before mutating settings (Weeks slices are
+	// mutated in place by HydrateTargets, so copy the values out).
+	benchWeightsBefore := make([]float64, len(m.Days[0].Exercises[0].Weeks))
+	benchRepsBefore := make([]int, len(m.Days[0].Exercises[0].Weeks))
+	for i, w := range m.Days[0].Exercises[0].Weeks {
+		benchWeightsBefore[i] = w.Sets[0].TargetWeight
+		benchRepsBefore[i] = w.Sets[0].TargetReps
+	}
+	curlRepsBefore := make([]int, len(m.Days[0].Exercises[1].Weeks))
+	for i, w := range m.Days[0].Exercises[1].Weeks {
+		curlRepsBefore[i] = w.Sets[0].TargetReps
+	}
+	benchBefore := m.Days[0].Exercises[0]
+
+	// Change every settings-derived default.
+	state.Settings.CompoundRIR = RIRRange{Start: 4, End: 1, Configured: true}
+	state.Settings.IsolationRIR = RIRRange{Start: 4, End: 1, Configured: true}
+	state.Settings.MaintenanceMuscles = []string{"Chest", "Biceps"}
+	state.Settings.AddRepMaxJumpPercents = map[string]float64{"heavy": 0.5, "moderate": 0.5, "light": 0.5}
+	HydrateTargets(&m, state.Settings)
+
+	if m.CompoundRIR == nil || *m.CompoundRIR != (RIRRange{Start: 3, End: 0, Configured: true}) {
+		t.Fatalf("compound RIR = %+v, want frozen 3→0", m.CompoundRIR)
+	}
+	if m.CustomRIR == nil || *m.CustomRIR {
+		t.Fatalf("custom flag = %v, want false and frozen (created with defaults)", m.CustomRIR)
+	}
+	bench := m.Days[0].Exercises[0]
+	curl := m.Days[0].Exercises[1]
+	if bench.RIRStart != benchBefore.RIRStart || bench.RIREnd != benchBefore.RIREnd {
+		t.Fatalf("bench RIR = %d→%d, want frozen %d→%d", bench.RIRStart, bench.RIREnd, benchBefore.RIRStart, benchBefore.RIREnd)
+	}
+	if bench.IntensityLabel != benchBefore.IntensityLabel {
+		t.Fatalf("bench label = %s, want %s (maintenance muscles must not apply retroactively)", bench.IntensityLabel, benchBefore.IntensityLabel)
+	}
+	for wi := range bench.Weeks {
+		if bench.Weeks[wi].Sets[0].TargetWeight != benchWeightsBefore[wi] {
+			t.Fatalf("bench week %d weight = %v, want frozen %v", wi+1, bench.Weeks[wi].Sets[0].TargetWeight, benchWeightsBefore[wi])
+		}
+		if bench.Weeks[wi].Sets[0].TargetReps != benchRepsBefore[wi] {
+			t.Fatalf("bench week %d reps = %d, want frozen %d", wi+1, bench.Weeks[wi].Sets[0].TargetReps, benchRepsBefore[wi])
+		}
+	}
+	if curl.IntensityLabel == "Maintenance" {
+		t.Fatalf("curl became maintenance after a settings edit")
+	}
+	for wi := range curl.Weeks {
+		if curl.Weeks[wi].Sets[0].TargetReps != curlRepsBefore[wi] {
+			t.Fatalf("curl week %d reps = %d, want frozen %d", wi+1, curl.Weeks[wi].Sets[0].TargetReps, curlRepsBefore[wi])
+		}
+	}
+}
+
+// Legacy mesocycles without snapshots adopt the current settings once, on
+// first hydration, and stay frozen against later settings edits.
+func TestLegacyMesocycleAdoptsSettingsOnce(t *testing.T) {
+	state := DefaultState()
+	m := Mesocycle{
+		Name: "Legacy", Goal: "bulk", Units: "lb", Weeks: 5, Status: "active",
+		IntraJumpPercent: 7.5, InterJumpPercent: 5,
+		Days: []MesoDay{{Name: "Monday", Exercises: []MesoExercise{{
+			ID: "mex", ExerciseID: "flat-barbell-bench-press", Name: "Flat Barbell Bench Press",
+			Muscle: "Chest", RepStart: 7, RepEnd: 10, Base10RM: 185, WeightIncrement: 2.5,
+			IsCompound: true, Sets: 2,
+		}}}},
+	}
+	state.Settings.CompoundRIR = RIRRange{Start: 4, End: 1, Configured: true}
+	state.Settings.MaintenanceMuscles = []string{"Chest"}
+	HydrateTargets(&m, state.Settings)
+	if m.CompoundRIR == nil || *m.CompoundRIR != (RIRRange{Start: 4, End: 1, Configured: true}) {
+		t.Fatalf("legacy compound RIR = %+v, want adopted 4→1", m.CompoundRIR)
+	}
+	if m.CustomRIR == nil || *m.CustomRIR {
+		t.Fatalf("legacy custom flag = %v, want false (adopted ranges match settings)", m.CustomRIR)
+	}
+	if len(m.MaintenanceMuscles) != 1 || m.MaintenanceMuscles[0] != "Chest" {
+		t.Fatalf("legacy maintenance muscles = %v, want adopted [Chest]", m.MaintenanceMuscles)
+	}
+	if m.Days[0].Exercises[0].IntensityLabel != "Maintenance" {
+		t.Fatalf("legacy bench label = %s, want Maintenance from adopted settings", m.Days[0].Exercises[0].IntensityLabel)
+	}
+
+	// Later settings edits must not change it again.
+	state.Settings.CompoundRIR = RIRRange{Start: 2, End: 0, Configured: true}
+	state.Settings.MaintenanceMuscles = []string{}
+	HydrateTargets(&m, state.Settings)
+	if m.CompoundRIR == nil || *m.CompoundRIR != (RIRRange{Start: 4, End: 1, Configured: true}) {
+		t.Fatalf("legacy compound RIR = %+v, want still frozen at 4→1", m.CompoundRIR)
+	}
+	if m.Days[0].Exercises[0].IntensityLabel != "Maintenance" {
+		t.Fatalf("legacy bench label = %s, want still Maintenance", m.Days[0].Exercises[0].IntensityLabel)
+	}
+}
+
+// The custom flag records whether a mesocycle's RIR ranges diverged from the
+// Settings defaults when they were assigned, and never changes on later
+// hydration.
+func TestCustomRIRFlagTracksAssignmentTimeDivergence(t *testing.T) {
+	state := DefaultState()
+	days := []DraftDay{{Name: "Monday", MuscleGroups: []DraftMuscleGroup{
+		{Muscle: "Chest", ExerciseID: "flat-barbell-bench-press", Sets: 2},
+	}}}
+
+	// An explicit override that happens to match the settings defaults is
+	// not custom.
+	sameAsDefault := RIRRange{Start: 3, End: 0, Configured: true}
+	same := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name: "Same", Weeks: 5, CompoundRIR: &sameAsDefault, Days: days,
+	}, state)
+	if same.CustomRIR == nil || *same.CustomRIR {
+		t.Fatalf("custom flag = %v, want false (override matches defaults)", same.CustomRIR)
+	}
+
+	// A diverging override is custom at creation, and stays custom even when
+	// the settings defaults later match the mesocycle's ranges.
+	diverging := RIRRange{Start: 4, End: 1, Configured: true}
+	c := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name: "Custom", Weeks: 5, CompoundRIR: &diverging, Days: days,
+	}, state)
+	if c.CustomRIR == nil || !*c.CustomRIR {
+		t.Fatalf("custom flag = %v, want true (override diverges from defaults)", c.CustomRIR)
+	}
+	state.Settings.CompoundRIR = diverging
+	state.Settings.IsolationRIR = diverging
+	HydrateTargets(&c, state.Settings)
+	if c.CustomRIR == nil || !*c.CustomRIR {
+		t.Fatalf("custom flag = %v, want true (frozen at assignment time)", c.CustomRIR)
+	}
+
+	// Legacy data with a diverging range adopts the flag once, on first
+	// hydration, even though it never went through a creation request.
+	state.Settings.CompoundRIR = RIRRange{Start: 3, End: 0, Configured: true}
+	state.Settings.IsolationRIR = RIRRange{Start: 3, End: 0, Configured: true}
+	legacy := Mesocycle{
+		Name: "LegacyCustom", Goal: "bulk", Units: "lb", Weeks: 5, Status: "active",
+		IntraJumpPercent: 7.5, InterJumpPercent: 5, CompoundRIR: &diverging,
+		Days: []MesoDay{{Name: "Monday", Exercises: []MesoExercise{{
+			ID: "mex", ExerciseID: "flat-barbell-bench-press", Name: "Flat Barbell Bench Press",
+			Muscle: "Chest", RepStart: 7, RepEnd: 10, Base10RM: 185, WeightIncrement: 2.5,
+			IsCompound: true, Sets: 2,
+		}}}},
+	}
+	HydrateTargets(&legacy, state.Settings)
+	if legacy.CustomRIR == nil || !*legacy.CustomRIR {
+		t.Fatalf("legacy custom flag = %v, want true (frozen range diverges from settings)", legacy.CustomRIR)
 	}
 }
 

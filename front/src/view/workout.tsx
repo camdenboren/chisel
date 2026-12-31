@@ -35,6 +35,7 @@ import {
   hydrateTargets,
   inferIntensity,
   isMaintenanceExercise,
+  mesoSettings,
   muscleFeedbackForSession,
   previousMuscleSession,
   previousWorkoutFeedbackContext,
@@ -395,7 +396,13 @@ export function WorkoutView({
       if (!set) return;
       const oldTarget =
         set.targetWeight ||
-        targetWeight(ex, currentWeek, m.weeks, settings, m.intraJumpPercent);
+        targetWeight(
+          ex,
+          currentWeek,
+          m.weeks,
+          mesoSettings(m, settings),
+          m.intraJumpPercent,
+        );
       set.weight = value;
       if (value > 0) {
         if (adjustReps && weekIdx === 0 && si === 0 && oldTarget > 0) {
@@ -416,7 +423,7 @@ export function WorkoutView({
             ex,
             currentWeek,
             m.weeks,
-            settings,
+            mesoSettings(m, settings),
             m.intraJumpPercent,
           );
           if (mult > 0) {
@@ -848,9 +855,13 @@ export function WorkoutView({
           {doneSets}/{totalSets} sets logged · {progress}%
         </span>
         {day.label && <Badge variant="outline">{day.label}</Badge>}
-        {settings.maintenanceMuscles.length > 0 && (
+        {(meso.maintenanceMuscles ?? settings.maintenanceMuscles).length >
+          0 && (
           <Badge variant="muted">
-            Maintenance: {settings.maintenanceMuscles.join(", ")}
+            Maintenance:{" "}
+            {(meso.maintenanceMuscles ?? settings.maintenanceMuscles).join(
+              ", ",
+            )}
           </Badge>
         )}
       </div>
@@ -869,7 +880,10 @@ export function WorkoutView({
       <div className="space-y-6">
         {day.exercises.map((ex, ei) => {
           const week = getWeek(ex, weekIdx);
-          const maintenance = isMaintenanceExercise(ex, settings);
+          const maintenance = isMaintenanceExercise(
+            ex,
+            mesoSettings(meso, settings),
+          );
           const prevWeek = weekIdx > 0 ? getWeek(ex, weekIdx - 1) : null;
           const prevExerciseComplete =
             !!prevWeek &&

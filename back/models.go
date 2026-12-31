@@ -80,13 +80,32 @@ type Mesocycle struct {
 	// DisableSetProgression keeps set counts fixed for the whole mesocycle
 	// while weight and rep progression continue.
 	DisableSetProgression bool `json:"disableSetProgression,omitempty"`
-	// CompoundRIR and IsolationRIR optionally override the global RIR ranges
-	// from Settings for this mesocycle. When nil, the mesocycle follows
+	// CompoundRIR and IsolationRIR are the RIR ranges this mesocycle runs
+	// with. They are snapshotted from Settings (or the creation request)
+	// when the mesocycle is created, so later edits to Settings only apply
+	// to new mesocycles. When nil (legacy data), they fall back to
 	// Settings.CompoundRIR / Settings.IsolationRIR.
 	CompoundRIR  *RIRRange `json:"compoundRir,omitempty"`
 	IsolationRIR *RIRRange `json:"isolationRir,omitempty"`
-	Notes        string    `json:"notes,omitempty"`
-	Days         []MesoDay `json:"days"`
+	// CustomRIR records whether the mesocycle's RIR ranges diverged from the
+	// Settings defaults when they were assigned (at creation or an explicit
+	// edit). It is a display hint for the builder's custom RIR toggle, not a
+	// progression input: the ranges themselves are what the mesocycle runs.
+	// Nil for legacy data, which adopts the current defaults on first
+	// hydration.
+	CustomRIR *bool `json:"customRir,omitempty"`
+	// MaintenanceMuscles is a snapshot of Settings.MaintenanceMuscles taken
+	// when the mesocycle is created. Later edits to Settings only apply to
+	// new mesocycles. Empty for legacy data, which adopts the current
+	// settings on first hydration.
+	MaintenanceMuscles []string `json:"maintenanceMuscles"`
+	// AddRepMaxJumpPercents is a snapshot of Settings.AddRepMaxJumpPercents
+	// taken when the mesocycle is created. Later edits to Settings only
+	// apply to new mesocycles. Empty for legacy data, which adopts the
+	// current settings on first hydration.
+	AddRepMaxJumpPercents map[string]float64 `json:"addRepMaxJumpPercents"`
+	Notes                 string             `json:"notes,omitempty"`
+	Days                  []MesoDay          `json:"days"`
 }
 
 type MesoDay struct {

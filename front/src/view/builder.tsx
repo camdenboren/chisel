@@ -70,6 +70,7 @@ export function BuilderView({
   initialDisableSetProgression,
   initialCompoundRir,
   initialIsolationRir,
+  initialCustomRir,
   editingMesocycle = false,
   settings,
   library,
@@ -95,6 +96,7 @@ export function BuilderView({
   initialDisableSetProgression?: boolean;
   initialCompoundRir?: RIRRange;
   initialIsolationRir?: RIRRange;
+  initialCustomRir?: boolean;
   editingMesocycle?: boolean;
   settings: Settings;
   library: Exercise[];
@@ -135,9 +137,10 @@ export function BuilderView({
   const [disableSetProgression, setDisableSetProgression] = React.useState(
     initialDisableSetProgression ?? settings.disableSetProgression ?? false,
   );
-  const [customRir, setCustomRir] = React.useState(
-    !!initialCompoundRir || !!initialIsolationRir,
-  );
+  // The toggle reflects whether the mesocycle's RIR ranges diverged from the
+  // defaults when they were assigned, not merely whether ranges exist (every
+  // mesocycle now carries a snapshot).
+  const [customRir, setCustomRir] = React.useState(initialCustomRir ?? false);
   const [compoundRir, setCompoundRir] = React.useState<RIRRange>(
     initialCompoundRir || settings.compoundRir,
   );
@@ -292,10 +295,19 @@ export function BuilderView({
         interJumpPercent: settings.interJumpPercents[goal] ?? 0,
         deloadWeightCut,
         disableSetProgression,
-        ...(customRir
+        // Send the mesocycle's RIR ranges when custom is enabled, and reset
+        // to the current defaults when the user explicitly disabled a
+        // previously custom range. Omitting them (custom off, unchanged)
+        // keeps whatever ranges the mesocycle already runs with, so saving
+        // other fields never retargets it.
+        ...(customRir || initialCustomRir
           ? {
-              compoundRir: { ...compoundRir },
-              isolationRir: { ...isolationRir },
+              compoundRir: customRir
+                ? { ...compoundRir }
+                : { ...settings.compoundRir },
+              isolationRir: customRir
+                ? { ...isolationRir }
+                : { ...settings.isolationRir },
             }
           : {}),
         days,
@@ -900,8 +912,9 @@ export function BuilderView({
                   <span className="font-medium">Custom RIR targets</span>
                   <span className="block text-xs text-muted-foreground">
                     Override the RIR ranges from your settings for this
-                    mesocycle only. Leaving this unchecked follows your global
-                    targets.
+                    mesocycle only. Unchecking keeps the RIR targets this
+                    mesocycle already runs with; your settings keep applying to
+                    new mesocycles.
                   </span>
                 </span>
               </label>

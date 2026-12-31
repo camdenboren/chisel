@@ -90,6 +90,9 @@ const sample = {
       disableSetProgression: false,
       compoundRir: { start: 4, end: 1, configured: true },
       isolationRir: { start: 2, end: 0, configured: true },
+      customRir: true,
+      maintenanceMuscles: [],
+      addRepMaxJumpPercents: { heavy: 5, moderate: 5, light: 5 },
       notes: "Block notes",
       days: [
         {

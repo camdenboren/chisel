@@ -643,6 +643,11 @@ describe("Chisel golden paths", () => {
     cy.get('[data-testid="workout-view"]', { timeout: 15000 }).should(
       "be.visible",
     );
+    // The mesocycle snapshotted the default 3→0 range at creation.
+    cy.get('[data-testid="reps-input"]')
+      .first()
+      .closest(".relative")
+      .should("contain", "RIR 3");
     cy.get('[data-testid="nav-settings"]').first().click();
     cy.get('[data-testid="settings-compoundRir-start"]').clear().type("4");
     cy.get('[data-testid="settings-compoundRir-end"]').clear().type("1");
@@ -652,7 +657,18 @@ describe("Chisel golden paths", () => {
     );
     cy.get('[data-testid="save-settings"]').click();
     cy.contains("Settings saved").should("be.visible");
+    // The settings change applies to new mesocycles only: the existing one
+    // keeps its snapshotted 3→0 range.
     cy.get('[data-testid="nav-workout"]').first().click();
+    cy.get('[data-testid="reps-input"]')
+      .first()
+      .closest(".relative")
+      .should("contain", "RIR 3");
+    cy.then(() => createMesoViaApi(token, "New RIR Meso"));
+    cy.reload();
+    cy.get('[data-testid="workout-view"]', { timeout: 15000 }).should(
+      "be.visible",
+    );
     cy.get('[data-testid="reps-input"]')
       .first()
       .closest(".relative")

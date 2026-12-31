@@ -140,9 +140,24 @@ export interface Mesocycle {
   deloadWeightCut?: string;
   /** When true, set counts stay fixed for the whole mesocycle. */
   disableSetProgression?: boolean;
-  /** Per-mesocycle RIR overrides; when absent, follow the global settings. */
+  /**
+   * Per-mesocycle RIR ranges, snapshotted from Settings (or the creation
+   * request) when the mesocycle is created, so later Settings edits only
+   * apply to new mesocycles. Absent only for legacy data, which adopts the
+   * current settings on first hydration.
+   */
   compoundRir?: RIRRange;
   isolationRir?: RIRRange;
+  /**
+   * Whether the mesocycle's RIR ranges diverged from the Settings defaults
+   * when they were assigned (creation or an explicit edit). A display hint
+   * for the builder's custom RIR toggle; Absent only for legacy data.
+   */
+  customRir?: boolean;
+  /** Snapshot of Settings.maintenanceMuscles at mesocycle creation. */
+  maintenanceMuscles?: string[];
+  /** Snapshot of Settings.addRepMaxJumpPercents at mesocycle creation. */
+  addRepMaxJumpPercents?: Record<string, number>;
   notes?: string;
   days: MesoDay[];
 }
