@@ -225,7 +225,9 @@ export function SettingsView({
                 Target RIR progresses from start to end across a mesocycle. Use
                 0 RIR for a completed last rep without failure, and -1 for an
                 actual failed rep. Compounds and isolations can differ (e.g. 4-1
-                RIR for compounds and 3 RIR-failure for isolations).
+                RIR for compounds and 3 RIR-failure for isolations). New
+                mesocycles derive their starting rep ranges from these targets:
+                harder targets (lower RIR) start with more reps.
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4 px-4 sm:grid-cols-2">

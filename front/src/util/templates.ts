@@ -27,8 +27,9 @@ export function templateToDraftDays(
         exerciseId: g.exerciseId || def?.id,
         exerciseName: def?.name || g.exerciseName,
         sets: g.sets || 2,
-        repStart: g.repStart || def?.repStart || 12,
-        repEnd: g.repEnd || def?.repEnd || 15,
+        // Starting reps are intentionally not carried over: they are derived
+        // from the exercise's intensity tier and the configured RIR target at
+        // mesocycle creation.
         base10rm: g.base10rm || def?.base10rm || 0,
         weightIncrement: g.weightIncrement || def?.weightIncrement || 5,
         intensityTechnique: g.intensityTechnique || "",

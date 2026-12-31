@@ -668,8 +668,8 @@ export default function App() {
       equipment: ex.equipment || "Other",
       videoUrl: ex.videoUrl,
       notes: ex.notes,
-      repStart: ex.repStart || 12,
-      repEnd: ex.repEnd || 15,
+      repStart: ex.repStart || 13,
+      repEnd: ex.repEnd || 16,
       base10rm: ex.base10rm || 0,
       weightIncrement: ex.weightIncrement || 5,
       isCompound: !!ex.isCompound,
@@ -997,7 +997,7 @@ export default function App() {
 
       {syncStatus === "offline" && (
         <div
-          className="fixed top-[calc(1rem_+_env(safe-area-inset-top))] left-1/2 z-100 w-[min(92vw,32rem)] -translate-x-1/2 rounded-lg border border-amber-500/40 bg-popover px-3 py-2 text-xs text-amber-200 shadow-lg"
+          className="pointer-events-none select-none fixed top-[calc(1rem_+_env(safe-area-inset-top))] left-1/2 z-100 w-[min(92vw,32rem)] -translate-x-1/2 rounded-lg border border-amber-500/40 bg-popover px-3 py-2 text-xs text-amber-200 shadow-lg"
           data-testid="offline-banner"
         >
           You are offline. Changes are saved on this device and will sync when

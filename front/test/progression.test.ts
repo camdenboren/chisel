@@ -7,6 +7,7 @@ import test from "node:test";
 import {
   calculateSets,
   createMesocycleFromDraft,
+  defaultRepRangeForRIR,
   estimateRepsAtWeight,
   hydrateTargets,
   inferIntensity,
@@ -26,6 +27,7 @@ import type {
   Exercise,
   Mesocycle,
   MesoExercise,
+  RIRRange,
   Settings,
   State,
 } from "../src/util/types.ts";
@@ -410,21 +412,135 @@ test("assisted exercises count the weight down", () => {
     ex.weeks.map((week) => week.sets[0].targetWeight),
     [90, 87.5, 85, 82.5, 180],
   );
+  // Starting reps are derived from the configured RIR target (default 3→0:
+  // heavy 7-10, moderate 13-16), not copied from the exercise definitions.
   assert.deepEqual(
     ex.weeks.map((week) => week.sets[0].targetReps),
-    [6, 7, 8, 9, 3],
+    [7, 8, 9, 10, 3],
   );
 
   m.interJumpPercent = 5;
   const next = nextMesocycle(m, settings);
   const pullup = next.days[0].exercises[0];
   assert.equal(pullup.base10rm, 85);
-  assert.equal(pullup.repStart, 6);
-  assert.equal(pullup.repEnd, 9);
+  assert.equal(pullup.repStart, 7);
+  assert.equal(pullup.repEnd, 10);
   const curl = next.days[0].exercises[1];
   assert.equal(curl.base10rm, 90);
-  assert.equal(curl.repStart, 13);
-  assert.equal(curl.repEnd, 16);
+  assert.equal(curl.repStart, 14);
+  assert.equal(curl.repEnd, 17);
+});
+
+test("default rep ranges derive from the configured RIR target", () => {
+  // The anchors keep reps + RIR constant: with the default 3→0 target heavy
+  // runs 7→10 reps, moderate 13→16, and light 24→27; a 4→1 ramp shifts
+  // each range down by one rep (6→9, 12→15, 23→26).
+  const cases: Array<[string, RIRRange, number, number]> = [
+    ["Heavy", { start: 3, end: 0 }, 7, 10],
+    ["Moderate", { start: 3, end: 0 }, 13, 16],
+    ["Light", { start: 3, end: 0 }, 24, 27],
+    ["Heavy", { start: 4, end: 1 }, 6, 9],
+    ["Moderate", { start: 4, end: 1 }, 12, 15],
+    ["Light", { start: 4, end: 1 }, 23, 26],
+    // Aggressive targets raise starting reps, but heavy ranges stay inside
+    // the Heavy inference band (repStart < 10).
+    ["Heavy", { start: 0, end: 0 }, 9, 10],
+    ["Heavy", { start: -1, end: -1 }, 9, 11],
+    ["Moderate", { start: -1, end: -1 }, 17, 17],
+  ];
+  for (const [label, rir, wantStart, wantEnd] of cases) {
+    const { start, end } = defaultRepRangeForRIR(label, rir);
+    assert.equal(start, wantStart, `${label} ${rir.start}→${rir.end} start`);
+    assert.equal(end, wantEnd, `${label} ${rir.start}→${rir.end} end`);
+  }
+
+  // Mesocycle creation derives starting reps from the RIR config; explicit
+  // draft reps still win.
+  const settings = normalizeSettings({});
+  const state: State = {
+    schemaVersion: 1,
+    revision: 0,
+    customExercises: [],
+    templates: [],
+    mesocycles: [],
+    settings,
+  };
+  const library: Exercise[] = [
+    {
+      id: "flat-barbell-bench-press",
+      name: "Flat Barbell Bench Press",
+      muscle: "Chest",
+      equipment: "Barbell",
+      repStart: 7,
+      repEnd: 10,
+      base10rm: 185,
+      weightIncrement: 2.5,
+      isCompound: true,
+    },
+  ];
+  const req: CreateMesocycleRequest = {
+    name: "Derived",
+    goal: "bulk",
+    units: "lb",
+    weeks: 5,
+    deloadWeightCut: "none",
+    days: [
+      {
+        name: "Monday",
+        muscleGroups: [
+          {
+            muscle: "Chest",
+            exerciseId: "flat-barbell-bench-press",
+            exerciseName: "Flat Barbell Bench Press",
+            sets: 2,
+            base10rm: 185,
+            weightIncrement: 2.5,
+          },
+        ],
+      },
+    ],
+  };
+  const m = createMesocycleFromDraft(req, state, library);
+  assert.equal(m.days[0].exercises[0].repStart, 7);
+  assert.equal(m.days[0].exercises[0].repEnd, 10);
+
+  settings.compoundRir = { start: 4, end: 1, configured: true };
+  settings.isolationRir = { start: 4, end: 1, configured: true };
+  const m41 = createMesocycleFromDraft(req, state, library);
+  assert.equal(m41.days[0].exercises[0].repStart, 6);
+  assert.equal(m41.days[0].exercises[0].repEnd, 9);
+
+  req.days[0].muscleGroups[0].repStart = 8;
+  req.days[0].muscleGroups[0].repEnd = 11;
+  const mExplicit = createMesocycleFromDraft(req, state, library);
+  assert.equal(mExplicit.days[0].exercises[0].repStart, 8);
+  assert.equal(mExplicit.days[0].exercises[0].repEnd, 11);
+
+  // Explicit start without a usable end falls back to the derived end; a
+  // start above the derived band extends three reps past the start.
+  settings.compoundRir = { start: 3, end: 0, configured: true };
+  settings.isolationRir = { start: 3, end: 0, configured: true };
+  req.days[0].muscleGroups[0].repStart = 8;
+  req.days[0].muscleGroups[0].repEnd = undefined;
+  const mStartOnly = createMesocycleFromDraft(req, state, library);
+  assert.equal(mStartOnly.days[0].exercises[0].repStart, 8);
+  assert.equal(mStartOnly.days[0].exercises[0].repEnd, 10);
+  req.days[0].muscleGroups[0].repStart = 12;
+  const mHighStart = createMesocycleFromDraft(req, state, library);
+  assert.equal(mHighStart.days[0].exercises[0].repStart, 12);
+  assert.equal(mHighStart.days[0].exercises[0].repEnd, 15);
+
+  // An orphan end below the derived start is replaced by the derived end;
+  // a valid orphan end is kept.
+  req.days[0].muscleGroups[0].repStart = undefined;
+  req.days[0].muscleGroups[0].repEnd = 5;
+  const mOrphanLow = createMesocycleFromDraft(req, state, library);
+  assert.equal(mOrphanLow.days[0].exercises[0].repStart, 7);
+  assert.equal(mOrphanLow.days[0].exercises[0].repEnd, 10);
+  req.days[0].muscleGroups[0].repEnd = 12;
+  const mOrphanHigh = createMesocycleFromDraft(req, state, library);
+  assert.equal(mOrphanHigh.days[0].exercises[0].repStart, 7);
+  assert.equal(mOrphanHigh.days[0].exercises[0].repEnd, 12);
 });
 
 test("reset helpers clear set logs, feedback, and mesocycle progress", () => {

@@ -308,6 +308,45 @@ func MuscleFeedbackForSession(m *Mesocycle, dayIdx, weekIdx int, muscle string) 
 	}, true
 }
 
+// intensityRepAnchor returns the rep count at RIR 0 that anchors each
+// intensity tier's default starting rep range. The anchors keep reps + RIR
+// constant across the configured RIR range: the default 3→0 target yields
+// 7-10 reps for heavy, 13-16 for moderate, and 24-27 for light, while a
+// 4→1 ramp shifts each range down by one rep.
+func intensityRepAnchor(label string) int {
+	switch label {
+	case "Heavy":
+		return 10
+	case "Moderate":
+		return 16
+	default:
+		return 27
+	}
+}
+
+// defaultRepRangeForRIR derives the starting rep range for an exercise in the
+// given intensity tier from its configured RIR range. Lower (harder) RIR
+// targets raise the starting reps so the range still lands on the tier's
+// anchor rep count by the final training week.
+func defaultRepRangeForRIR(label string, rir RIRRange) (int, int) {
+	anchor := intensityRepAnchor(label)
+	start := anchor - rir.Start
+	end := anchor - rir.End
+	if label == "Heavy" && start > 9 {
+		// Keep derived heavy ranges inside the Heavy inference band
+		// (repStart < 10) so aggressive RIR targets do not demote the
+		// exercise to Moderate.
+		start = 9
+	}
+	if start < 1 {
+		start = 1
+	}
+	if end < start {
+		end = start
+	}
+	return start, end
+}
+
 // InferIntensity infers absolute intensity from the starting rep count
 // instead of asking the user to pick Light/Moderate/Heavy.
 func InferIntensity(ex MesoExercise, weeks int, intraJumpPercent float64) (label string, baseMultiplier float64, weeklyIncrement float64) {
@@ -911,21 +950,25 @@ func CreateMesocycleFromDraft(req CreateMesocycleRequest, state State) Mesocycle
 			if base10RM <= 0 {
 				base10RM = def.Base10RM
 			}
+			rir := rirRangeFor(MesoExercise{IsCompound: def.IsCompound}, state.Settings)
+			// Derive starting reps from the exercise's intensity tier and the
+			// configured RIR target instead of copying the catalog default, so
+			// the range matches the mesocycle's RIR plan. Explicit draft reps
+			// win; gaps fall back to the derived range and the end is never
+			// below the start (mirrored by resolveDraftReps in the frontend).
+			label, _, _ := InferIntensity(MesoExercise{RepStart: def.RepStart}, 1, 0)
+			derivedStart, derivedEnd := defaultRepRangeForRIR(label, rir)
 			repStart := dg.RepStart
 			if repStart <= 0 {
-				repStart = def.RepStart
-			}
-			if repStart <= 0 {
-				repStart = 12
+				repStart = derivedStart
 			}
 			repEnd := dg.RepEnd
 			if repEnd < repStart {
-				repEnd = def.RepEnd
+				repEnd = derivedEnd
 			}
 			if repEnd < repStart {
 				repEnd = repStart + 3
 			}
-			rir := rirRangeFor(MesoExercise{IsCompound: def.IsCompound}, state.Settings)
 			me := MesoExercise{
 				ID:                 newID("mex"),
 				ExerciseID:         def.ID,

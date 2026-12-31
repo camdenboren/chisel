@@ -4,6 +4,7 @@
 reference
 result
 back/pb_data/
+back/chisel
 /dist/
 back/web/dist/*
 !back/web/dist/.gitkeep

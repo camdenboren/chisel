@@ -248,9 +248,13 @@ func normalizeStartDate(value string) string {
 }
 
 func ex(id, name, muscle, equipment string, base10RM float64, compound bool, secondary ...string) Exercise {
-	repStart, repEnd := 12, 15
+	// Catalog rep ranges reflect the default 3→0 RIR target. New
+	// mesocycles derive their starting reps from the configured RIR range
+	// (see defaultRepRangeForRIR); these values mainly serve as the
+	// intensity-tier hint and the displayed typical range.
+	repStart, repEnd := 13, 16
 	if compound {
-		repStart, repEnd = 6, 9
+		repStart, repEnd = 7, 10
 	}
 	return Exercise{
 		ID:               id,

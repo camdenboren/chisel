@@ -721,8 +721,11 @@ export function BuilderView({
             exerciseId: ex.id,
             exerciseName: ex.name,
             muscle: picker.muscle || ex.muscle,
-            repStart: ex.repStart || 12,
-            repEnd: ex.repEnd || (ex.repStart ? ex.repStart + 3 : 15),
+            // Starting reps are derived from the exercise's intensity tier
+            // and the configured RIR target at mesocycle creation, so clear
+            // any reps carried over from a previously picked exercise.
+            repStart: undefined,
+            repEnd: undefined,
             base10rm: ex.base10rm || 0,
             weightIncrement: ex.weightIncrement || 5,
           });

@@ -122,7 +122,9 @@ describe("Chisel golden paths", () => {
     cy.get('[data-testid="weight-input"]').first().blur();
     cy.contains("Update future workouts?").should("be.visible");
     cy.contains("Current set only").click();
-    cy.get('[data-testid="reps-input"]').first().clear().type("7");
+    // 8 reps is above the derived 7-rep week 1 target, so the app offers to
+    // propagate the manual change to future workouts.
+    cy.get('[data-testid="reps-input"]').first().clear().type("8");
     cy.get('[data-testid="reps-input"]').first().blur();
     cy.contains("Update future workouts?").should("be.visible");
     cy.contains("Current set only").click();
@@ -501,9 +503,10 @@ describe("Chisel golden paths", () => {
     cy.contains("Update future progressions").click();
     cy.get('button[aria-label="Next workout"]').click();
     // Heavy compounds progress reps every week, so the edited 6 carries
-    // through the +1 planned increment; set 1 keeps its own independent path.
+    // through the +1 planned increment; set 1 keeps its own independent path
+    // along the derived 7-10 range (week 4 planned first set = 10).
     cy.get('[data-testid="reps-input"]').eq(1).should("have.value", "7");
-    cy.get('[data-testid="reps-input"]').eq(0).should("have.value", "9");
+    cy.get('[data-testid="reps-input"]').eq(0).should("have.value", "10");
   });
 
   it("uses intensity-tier double progression and light rep resets", () => {

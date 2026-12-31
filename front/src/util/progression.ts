@@ -552,6 +552,52 @@ export function inferIntensity(
   return { label, base, inc };
 }
 
+// intensityRepAnchor returns the rep count at RIR 0 that anchors each
+// intensity tier's default starting rep range. The anchors keep reps + RIR
+// constant across the configured RIR range: the default 3→0 target yields
+// 7-10 reps for heavy, 13-16 for moderate, and 24-27 for light, while a
+// 4→1 ramp shifts each range down by one rep.
+export function intensityRepAnchor(label: string): number {
+  if (label === "Heavy") return 10;
+  if (label === "Moderate") return 16;
+  return 27;
+}
+
+// defaultRepRangeForRIR derives the starting rep range for an exercise in the
+// given intensity tier from its configured RIR range. Lower (harder) RIR
+// targets raise the starting reps so the range still lands on the tier's
+// anchor rep count by the final training week.
+export function defaultRepRangeForRIR(
+  label: string,
+  rir: RIRRange,
+): { start: number; end: number } {
+  const anchor = intensityRepAnchor(label);
+  let start = anchor - rir.start;
+  const end = anchor - rir.end;
+  if (label === "Heavy" && start > 9) {
+    // Keep derived heavy ranges inside the Heavy inference band
+    // (repStart < 10) so aggressive RIR targets do not demote the
+    // exercise to Moderate.
+    start = 9;
+  }
+  start = Math.max(1, start);
+  return { start, end: Math.max(start, end) };
+}
+
+// resolveDraftReps resolves the starting rep range for a draft exercise:
+// explicit reps win, missing or invalid reps fall back to the RIR-derived
+// range, and the end is never below the start. Mirrored by the rep
+// resolution in CreateMesocycleFromDraft on the Go side.
+function resolveDraftReps(
+  dg: { repStart?: number; repEnd?: number },
+  derived: { start: number; end: number },
+): { start: number; end: number } {
+  const start = dg.repStart && dg.repStart > 0 ? dg.repStart : derived.start;
+  let end = dg.repEnd && dg.repEnd >= start ? dg.repEnd : derived.end;
+  if (end < start) end = start + 3;
+  return { start, end };
+}
+
 function repDropPerSet(label: string): number {
   if (label === "Heavy") return 1;
   if (label === "Moderate") return 2;
@@ -1049,6 +1095,11 @@ export function createMesocycleFromDraft(
           } as Exercise);
         const compound = def.isCompound;
         const range = rirRangeFor(compound, settings);
+        const derived = defaultRepRangeForRIR(
+          inferIntensity({ repStart: def.repStart }, 1).label,
+          range,
+        );
+        const reps = resolveDraftReps(dg, derived);
         return [
           {
             id: uid("mex"),
@@ -1058,12 +1109,8 @@ export function createMesocycleFromDraft(
             secondaryMuscles: def.secondaryMuscles,
             equipment: def.equipment,
             videoUrl: def.videoUrl,
-            repStart:
-              dg.repStart && dg.repStart > 0 ? dg.repStart : def.repStart,
-            repEnd:
-              dg.repEnd && dg.repEnd >= (dg.repStart || def.repStart)
-                ? dg.repEnd
-                : def.repEnd,
+            repStart: reps.start,
+            repEnd: reps.end,
             base10rm:
               dg.base10rm && dg.base10rm > 0 ? dg.base10rm : def.base10rm,
             isCompound: def.isCompound,
@@ -1255,8 +1302,11 @@ export function updateMesocycleFromDraft(
             custom: true,
           } as Exercise);
         const range = rirRangeFor(source.isCompound, settings);
-        const repStart =
-          dg.repStart && dg.repStart > 0 ? dg.repStart : source.repStart;
+        const derived = defaultRepRangeForRIR(
+          inferIntensity({ repStart: source.repStart }, 1).label,
+          range,
+        );
+        const reps = resolveDraftReps(dg, derived);
         return [
           {
             id: uid("mex"),
@@ -1266,9 +1316,8 @@ export function updateMesocycleFromDraft(
             secondaryMuscles: source.secondaryMuscles,
             equipment: source.equipment,
             videoUrl: source.videoUrl,
-            repStart,
-            repEnd:
-              dg.repEnd && dg.repEnd >= repStart ? dg.repEnd : source.repEnd,
+            repStart: reps.start,
+            repEnd: reps.end,
             base10rm:
               typeof dg.base10rm === "number" ? dg.base10rm : source.base10rm,
             isCompound: source.isCompound,

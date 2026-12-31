@@ -57,8 +57,9 @@ func TestInferIntensityAndWeeklyTargets(t *testing.T) {
 		t.Fatalf("RDL deload weight = %v, want 175", got)
 	}
 	// Heavy cutoff is 5%, and each weekly weight jump (~2.7-2.9%) stays under
-	// it, so reps progress every training week.
-	wantReps := []int{6, 7, 8, 9, 3}
+	// it, so reps progress every training week. The catalog default 7-10 range
+	// matches the default 3→0 RIR target.
+	wantReps := []int{7, 8, 9, 10, 3}
 	for i, want := range wantReps {
 		if got := TargetReps(ex, i+1, weeks, DefaultSettings(), 7.5); got != want {
 			t.Fatalf("RDL week %d reps = %d, want %d", i+1, got, want)
@@ -76,7 +77,7 @@ func TestInferIntensityAndWeeklyTargets(t *testing.T) {
 	if label != "Light" || base != 0.45 {
 		t.Fatalf("20+ rep intensity = %s/%v, want Light/0.45", label, base)
 	}
-	wantSkull := []int{12, 13, 14, 14, 6}
+	wantSkull := []int{13, 14, 15, 15, 6}
 	for i, want := range wantSkull {
 		if got := TargetReps(skullEx, i+1, weeks, DefaultSettings(), 7.5); got != want {
 			t.Fatalf("skullcrusher week %d reps = %d, want %d", i+1, got, want)
@@ -205,7 +206,7 @@ func TestAssistedReverseProgression(t *testing.T) {
 		}
 	}
 	// Weekly reductions stay under the 5% cutoff, so planned reps advance.
-	wantReps := []int{6, 7, 8, 9, 3}
+	wantReps := []int{7, 8, 9, 10, 3}
 	for i, want := range wantReps {
 		if got := ex.Weeks[i].Sets[0].TargetReps; got != want {
 			t.Fatalf("assisted week %d target reps = %d, want %d", i+1, got, want)
@@ -220,15 +221,15 @@ func TestAssistedReverseProgression(t *testing.T) {
 	if pullup.Base10RM != 85 {
 		t.Fatalf("assisted heavy base should drop 90 -> 85, got %v", pullup.Base10RM)
 	}
-	if pullup.RepStart != 6 || pullup.RepEnd != 9 {
+	if pullup.RepStart != 7 || pullup.RepEnd != 10 {
 		t.Fatalf("assisted heavy should keep reps: %d-%d", pullup.RepStart, pullup.RepEnd)
 	}
 	curl := next.Days[0].Exercises[1]
 	if curl.Base10RM != 90 {
 		t.Fatalf("assisted moderate with flat rounding should keep weight, got %v", curl.Base10RM)
 	}
-	if curl.RepStart != 13 || curl.RepEnd != 16 {
-		t.Fatalf("assisted moderate should add reps: %d-%d, want 13-16", curl.RepStart, curl.RepEnd)
+	if curl.RepStart != 14 || curl.RepEnd != 17 {
+		t.Fatalf("assisted moderate should add reps: %d-%d, want 14-17", curl.RepStart, curl.RepEnd)
 	}
 }
 
@@ -241,6 +242,108 @@ func TestTargetRIRFailureIsDistinctFromZero(t *testing.T) {
 		if got := TargetRIR(ex, i+1, 5, state.Settings); got != want[i] {
 			t.Fatalf("week %d RIR = %d, want %d", i+1, got, want[i])
 		}
+	}
+}
+
+func TestDefaultRepRangeForRIR(t *testing.T) {
+	// The anchors keep reps + RIR constant: with the default 3→0 target heavy
+	// runs 7→10 reps, moderate 13→16, and light 24→27; a 4→1 ramp shifts
+	// each range down by one rep (6→9, 12→15, 23→26).
+	cases := []struct {
+		label     string
+		rir       RIRRange
+		wantStart int
+		wantEnd   int
+	}{
+		{"Heavy", RIRRange{Start: 3, End: 0}, 7, 10},
+		{"Moderate", RIRRange{Start: 3, End: 0}, 13, 16},
+		{"Light", RIRRange{Start: 3, End: 0}, 24, 27},
+		{"Heavy", RIRRange{Start: 4, End: 1}, 6, 9},
+		{"Moderate", RIRRange{Start: 4, End: 1}, 12, 15},
+		{"Light", RIRRange{Start: 4, End: 1}, 23, 26},
+		// Aggressive targets raise starting reps, but heavy ranges stay inside
+		// the Heavy inference band (repStart < 10).
+		{"Heavy", RIRRange{Start: 0, End: 0}, 9, 10},
+		{"Heavy", RIRRange{Start: -1, End: -1}, 9, 11},
+		{"Moderate", RIRRange{Start: -1, End: -1}, 17, 17},
+	}
+	for _, tc := range cases {
+		start, end := defaultRepRangeForRIR(tc.label, tc.rir)
+		if start != tc.wantStart || end != tc.wantEnd {
+			t.Fatalf("%s %d→%d RIR = %d-%d, want %d-%d",
+				tc.label, tc.rir.Start, tc.rir.End, start, end, tc.wantStart, tc.wantEnd)
+		}
+	}
+}
+
+func TestCreateMesocycleDerivesStartingRepsFromRIR(t *testing.T) {
+	draft := func(reps ...int) CreateMesocycleRequest {
+		mg := DraftMuscleGroup{Muscle: "Chest", ExerciseID: "flat-barbell-bench-press", Sets: 2}
+		if len(reps) > 0 {
+			mg.RepStart = reps[0]
+			if len(reps) > 1 {
+				mg.RepEnd = reps[1]
+			}
+		}
+		return CreateMesocycleRequest{
+			Name: "Derived", Weeks: 5,
+			Days: []DraftDay{{Name: "Monday", MuscleGroups: []DraftMuscleGroup{mg}}},
+		}
+	}
+
+	// Default 3→0 RIR: the compound starts heavy at 7-10 reps.
+	state := DefaultState()
+	m := CreateMesocycleFromDraft(draft(), state)
+	bench := m.Days[0].Exercises[0]
+	if bench.RepStart != 7 || bench.RepEnd != 10 {
+		t.Fatalf("bench derived reps = %d-%d, want 7-10", bench.RepStart, bench.RepEnd)
+	}
+	if bench.IntensityLabel != "Heavy" {
+		t.Fatalf("bench intensity = %q, want Heavy", bench.IntensityLabel)
+	}
+
+	// The older 4→1 tuning reproduces the historical 6-9 default.
+	state.Settings.CompoundRIR = RIRRange{Start: 4, End: 1, Configured: true}
+	state.Settings.IsolationRIR = RIRRange{Start: 4, End: 1, Configured: true}
+	m = CreateMesocycleFromDraft(draft(), state)
+	bench = m.Days[0].Exercises[0]
+	if bench.RepStart != 6 || bench.RepEnd != 9 {
+		t.Fatalf("bench derived reps at 4→1 RIR = %d-%d, want 6-9", bench.RepStart, bench.RepEnd)
+	}
+
+	// Explicit draft reps still win over derivation.
+	m = CreateMesocycleFromDraft(draft(8, 11), state)
+	bench = m.Days[0].Exercises[0]
+	if bench.RepStart != 8 || bench.RepEnd != 11 {
+		t.Fatalf("bench explicit reps = %d-%d, want 8-11", bench.RepStart, bench.RepEnd)
+	}
+
+	// Explicit start without a usable end falls back to the derived end; a
+	// start above the derived band extends three reps past the start.
+	state.Settings.CompoundRIR = RIRRange{Start: 3, End: 0, Configured: true}
+	state.Settings.IsolationRIR = RIRRange{Start: 3, End: 0, Configured: true}
+	m = CreateMesocycleFromDraft(draft(8), state)
+	bench = m.Days[0].Exercises[0]
+	if bench.RepStart != 8 || bench.RepEnd != 10 {
+		t.Fatalf("bench start-only reps = %d-%d, want 8-10", bench.RepStart, bench.RepEnd)
+	}
+	m = CreateMesocycleFromDraft(draft(12), state)
+	bench = m.Days[0].Exercises[0]
+	if bench.RepStart != 12 || bench.RepEnd != 15 {
+		t.Fatalf("bench start above derived band = %d-%d, want 12-15", bench.RepStart, bench.RepEnd)
+	}
+
+	// An orphan end below the derived start is replaced by the derived end;
+	// a valid orphan end is kept.
+	m = CreateMesocycleFromDraft(draft(0, 5), state)
+	bench = m.Days[0].Exercises[0]
+	if bench.RepStart != 7 || bench.RepEnd != 10 {
+		t.Fatalf("bench orphan low end = %d-%d, want 7-10", bench.RepStart, bench.RepEnd)
+	}
+	m = CreateMesocycleFromDraft(draft(0, 12), state)
+	bench = m.Days[0].Exercises[0]
+	if bench.RepStart != 7 || bench.RepEnd != 12 {
+		t.Fatalf("bench orphan high end = %d-%d, want 7-12", bench.RepStart, bench.RepEnd)
 	}
 }
 
@@ -378,11 +481,11 @@ func TestRepsAutoregulateFromPreviousWeek(t *testing.T) {
 	ex := &m.Days[0].Exercises[0]
 	ex.Weeks[0].Sets[0].Reps = 10 // manual override above target
 	HydrateTargets(&m, state.Settings)
-	// Heavy cutoff 5% lets planned reps advance every week (6,7,8,9); the
-	// manual +4 in week 1 carries through the planned deltas.
-	wantTargets := []int{6, 11, 12, 13, 5}
+	// Heavy cutoff 5% lets planned reps advance every week (7,8,9,10); the
+	// manual +3 in week 1 carries through the planned deltas.
+	wantTargets := []int{7, 11, 12, 13, 5}
 	wantReps := []int{10, 11, 12, 13, 5}
-	wantSecondTargets := []int{5, 6, 7, 8, 2}
+	wantSecondTargets := []int{6, 7, 8, 9, 3}
 	for wi := range wantTargets {
 		if got := ex.Weeks[wi].Sets[0].TargetReps; got != wantTargets[wi] {
 			t.Fatalf("week %d target reps = %d, want %d", wi+1, got, wantTargets[wi])
@@ -414,8 +517,8 @@ func TestPerSetRepTargets(t *testing.T) {
 		name string
 		want []int
 	}{
-		{"heavy", []int{6, 5, 4}},
-		{"moderate", []int{12, 10, 8}},
+		{"heavy", []int{7, 6, 5}},
+		{"moderate", []int{13, 11, 9}},
 		{"light", []int{20, 17, 14, 11}},
 	}
 	for i, tc := range cases {
@@ -453,8 +556,8 @@ func TestIgnoreForProgressionKeepsFuturePlanned(t *testing.T) {
 	if got := ex.Weeks[0].Sets[0].Reps; got != 10 {
 		t.Fatalf("current set reps = %d, want 10", got)
 	}
-	if got := ex.Weeks[1].Sets[0].TargetReps; got != 7 {
-		t.Fatalf("week 2 target reps = %d, want planned 7", got)
+	if got := ex.Weeks[1].Sets[0].TargetReps; got != 8 {
+		t.Fatalf("week 2 target reps = %d, want planned 8", got)
 	}
 }
 
@@ -500,13 +603,13 @@ func TestManualRepsPropagateToDeload(t *testing.T) {
 	if got := ex.Weeks[4].Sets[0].TargetReps; got != 3 {
 		t.Fatalf("initial deload target reps = %d, want 3", got)
 	}
-	ex.Weeks[2].Sets[0].Reps = 10 // week 3 target is 8, +2 manual
+	ex.Weeks[2].Sets[0].Reps = 10 // week 3 target is 9, +1 manual
 	HydrateTargets(&m, state.Settings)
-	if got := ex.Weeks[4].Sets[0].TargetReps; got != 5 {
-		t.Fatalf("deload target reps after manual change = %d, want 5", got)
+	if got := ex.Weeks[4].Sets[0].TargetReps; got != 4 {
+		t.Fatalf("deload target reps after manual change = %d, want 4", got)
 	}
-	if got := ex.Weeks[4].Sets[0].Reps; got != 5 {
-		t.Fatalf("deload reps after manual change = %d, want 5", got)
+	if got := ex.Weeks[4].Sets[0].Reps; got != 4 {
+		t.Fatalf("deload reps after manual change = %d, want 4", got)
 	}
 }
 
