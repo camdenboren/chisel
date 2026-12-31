@@ -11,17 +11,23 @@ import {
   Pencil,
   CalendarDays,
   RotateCcw,
+  FileText,
+  TrendingUp,
+  Dumbbell,
+  Flag,
 } from "lucide-react";
-import type { Mesocycle } from "@/util/types";
+import type { ExerciseWeek, Mesocycle, MesoExercise } from "@/util/types";
 import { fromDateInputValue, toDateInputValue } from "@/util/date";
 import { Button } from "@/comp/ui/button";
 import { Badge } from "@/comp/ui/badge";
 import { Input } from "@/comp/ui/input";
+import { Textarea } from "@/comp/ui/textarea";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
   DialogFooter,
 } from "@/comp/ui/dialog";
 import {
@@ -44,6 +50,10 @@ function fmtDate(iso: string) {
     .toUpperCase();
 }
 
+function getWeek(ex: MesoExercise, wi: number): ExerciseWeek {
+  return ex.weeks[wi] || { week: wi + 1, sets: [] };
+}
+
 export function MesocyclesView({
   mesocycles,
   onOpen,
@@ -54,6 +64,9 @@ export function MesocyclesView({
   onRename,
   onStartDate,
   onReset,
+  onEdit,
+  onNotes,
+  onEnd,
 }: {
   mesocycles: Mesocycle[];
   onOpen: (id: string) => void;
@@ -64,12 +77,20 @@ export function MesocyclesView({
   onRename: (m: Mesocycle, name: string) => void;
   onStartDate: (m: Mesocycle, startedAt: string) => void;
   onReset: (m: Mesocycle) => void;
+  onEdit: (m: Mesocycle) => void;
+  onNotes: (m: Mesocycle, notes: string) => void;
+  onEnd: (m: Mesocycle) => void;
 }) {
   const [rename, setRename] = React.useState<Mesocycle | null>(null);
   const [renameValue, setRenameValue] = React.useState("");
   const [startDateTarget, setStartDateTarget] =
     React.useState<Mesocycle | null>(null);
   const [startDateValue, setStartDateValue] = React.useState("");
+  const [notesTarget, setNotesTarget] = React.useState<Mesocycle | null>(null);
+  const [notesValue, setNotesValue] = React.useState("");
+  const [progressTarget, setProgressTarget] = React.useState<Mesocycle | null>(
+    null,
+  );
 
   return (
     <div className="space-y-5" data-testid="mesocycles-view">
@@ -137,8 +158,28 @@ export function MesocyclesView({
                   >
                     <CalendarDays className="size-4" /> Change start date
                   </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      setNotesTarget(m);
+                      setNotesValue(m.notes || "");
+                    }}
+                  >
+                    <FileText className="size-4" /> Notes
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setProgressTarget(m)}>
+                    <TrendingUp className="size-4" /> Progressions
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => onEdit(m)}
+                    data-testid="edit-mesocycle"
+                  >
+                    <Dumbbell className="size-4" /> Edit
+                  </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => onSummary(m)}>
                     <ListChecks className="size-4" /> Summary
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => onEnd(m)}>
+                    <Flag className="size-4" /> End
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => onNext(m)}>
                     <ArrowRight className="size-4" /> Generate next meso
@@ -219,6 +260,100 @@ export function MesocyclesView({
               Rename
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={!!notesTarget}
+        onOpenChange={(v) => !v && setNotesTarget(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Mesocycle notes</DialogTitle>
+            <DialogDescription>
+              Notes are private to your account.
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            rows={6}
+            value={notesValue}
+            onChange={(e) => setNotesValue(e.target.value)}
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setNotesTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                if (notesTarget) onNotes(notesTarget, notesValue);
+                setNotesTarget(null);
+              }}
+            >
+              Save notes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={!!progressTarget}
+        onOpenChange={(v) => !v && setProgressTarget(null)}
+      >
+        <DialogContent className="max-w-2xl">
+          {progressTarget && (
+            <>
+              <DialogHeader>
+                <DialogTitle>Progressions</DialogTitle>
+                <DialogDescription>
+                  Automatic weekly targets inferred from each exercise's
+                  starting rep count. Weekly ramp:{" "}
+                  {progressTarget.intraJumpPercent}% · next-meso jump:{" "}
+                  {progressTarget.interJumpPercent}% ({progressTarget.goal}).
+                </DialogDescription>
+              </DialogHeader>
+              <div className="max-h-[60vh] space-y-3 overflow-y-auto">
+                {progressTarget.days
+                  .flatMap((d) => d.exercises)
+                  .map((ex) => (
+                    <div key={ex.id} className="rounded-lg border p-3">
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <div className="text-sm font-medium">{ex.name}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {ex.muscle} · {ex.intensityLabel || "Auto"} ·{" "}
+                            {ex.repStart}-{ex.repEnd} reps · 10RM {ex.base10rm}{" "}
+                            {progressTarget.units}
+                          </div>
+                        </div>
+                        {ex.intensityTechnique && (
+                          <Badge>{ex.intensityTechnique}</Badge>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        {Array.from(
+                          { length: progressTarget.weeks },
+                          (_, wi) => {
+                            const s = getWeek(ex, wi).sets[0];
+                            return (
+                              <div
+                                key={wi}
+                                className="rounded-md bg-muted/50 px-2 py-1.5 text-xs"
+                              >
+                                <div className="text-muted-foreground">
+                                  wk {wi + 1}
+                                </div>
+                                <div className="font-medium">
+                                  {s?.targetWeight ?? 0} {progressTarget.units}{" "}
+                                  × {s?.targetReps ?? ex.repStart}
+                                </div>
+                              </div>
+                            );
+                          },
+                        )}
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </>
+          )}
         </DialogContent>
       </Dialog>
     </div>

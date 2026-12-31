@@ -525,10 +525,10 @@ export default function App() {
     return Promise.resolve();
   }
 
-  function openMesoEditor(meso: Mesocycle) {
+  function openMesoEditor(meso: Mesocycle, returnView: ViewName = "workout") {
     setBuilder({
       mode: "mesocycle",
-      returnView: "workout",
+      returnView,
       name: meso.name,
       days: mesocycleToDraftDays(meso),
       sourceTemplate: meso.sourceTemplate,
@@ -818,8 +818,6 @@ export default function App() {
         library={library}
         customExercises={state.customExercises}
         onUpdate={updateMesocycle}
-        onSummary={() => setSummaryMesoId(selectedMeso.id)}
-        onEditMesocycle={() => openMesoEditor(selectedMeso)}
       />
     ) : (
       <div className="rounded-xl border border-dashed p-10 text-center">
@@ -854,6 +852,9 @@ export default function App() {
           updateMesocycle(next, true);
           showToast("Mesocycle reset");
         }}
+        onEdit={(m) => openMesoEditor(m, "mesocycles")}
+        onNotes={(m, notes) => updateMesocycle({ ...m, notes }, true)}
+        onEnd={(m) => updateMesocycle({ ...m, status: "completed" }, true)}
       />
     );
   } else if (view === "templates") {

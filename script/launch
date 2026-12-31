@@ -28,6 +28,12 @@ echo "==> Frontend (Vite dev server)"
 npm run dev --prefix front &
 frontend_pid=$!
 
+echo "==> Frontend build (for embedded backend assets)"
+npm run build --prefix front
+rm -rf back/web/dist
+cp -r front/dist back/web/dist
+touch back/web/dist/.gitkeep
+
 echo "==> Backend (PocketBase on 127.0.0.1:8090)"
 cd back
 go run . serve --http=127.0.0.1:8090 --dir=./pb_data

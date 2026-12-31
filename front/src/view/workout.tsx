@@ -11,15 +11,10 @@ import {
   Plus,
   Trash2,
   Dumbbell,
-  TrendingUp,
-  FileText,
   Pencil,
-  ListChecks,
   Flag,
   RotateCcw,
   Weight,
-  TrendingDown,
-  CalendarDays,
   AlertTriangle,
   NotebookPen,
 } from "lucide-react";
@@ -45,18 +40,13 @@ import {
   previousWorkoutFeedbackContext,
   resetDayWeek,
   resetExerciseWeek,
-  resetMesocycle,
   targetsMuscle,
   targetWeight,
   targetWeightMultiplier,
   uid,
 } from "@/util/progression";
 import { deepClone } from "@/util/utils";
-import {
-  fromDateInputValue,
-  programWorkoutDate,
-  toDateInputValue,
-} from "@/util/date";
+import { programWorkoutDate } from "@/util/date";
 import { Button } from "@/comp/ui/button";
 import { Badge } from "@/comp/ui/badge";
 import { Input } from "@/comp/ui/input";
@@ -68,7 +58,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
@@ -210,16 +199,12 @@ export function WorkoutView({
   library,
   customExercises,
   onUpdate,
-  onSummary,
-  onEditMesocycle,
 }: {
   meso: Mesocycle;
   settings: Settings;
   library: Exercise[];
   customExercises: Exercise[];
   onUpdate: (meso: Mesocycle, immediate?: boolean) => void;
-  onSummary: () => void;
-  onEditMesocycle: () => void;
 }) {
   const [navStep, setNavStep] = React.useState<"day" | "week">("day");
   const [weekIdx, setWeekIdx] = React.useState(
@@ -239,15 +224,8 @@ export function WorkoutView({
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const [notesOpen, setNotesOpen] = React.useState(false);
   const [notesDraft, setNotesDraft] = React.useState("");
-  const [renameOpen, setRenameOpen] = React.useState(false);
-  const [renameDraft, setRenameDraft] = React.useState(meso.name);
-  const [startDateOpen, setStartDateOpen] = React.useState(false);
-  const [startDateDraft, setStartDateDraft] = React.useState(() =>
-    toDateInputValue(meso.startedAt),
-  );
   const [relabelOpen, setRelabelOpen] = React.useState(false);
   const [relabelDraft, setRelabelDraft] = React.useState("");
-  const [progressOpen, setProgressOpen] = React.useState(false);
   const [progressionPrompt, setProgressionPrompt] =
     React.useState<ProgressionPrompt | null>(null);
   const promptedWeights = React.useRef(new Map<string, number>());
@@ -704,14 +682,6 @@ export function WorkoutView({
     }, true);
   }
 
-  function resetMeso() {
-    updateMeso((m) => {
-      resetMesocycle(m);
-    }, true);
-    setWeekIdx(0);
-    setDayIdx(0);
-  }
-
   const doneSets = day
     ? day.exercises.reduce(
         (acc, ex) =>
@@ -842,69 +812,6 @@ export function WorkoutView({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuLabel>Mesocycle</DropdownMenuLabel>
-              <DropdownMenuItem
-                onSelect={() => {
-                  setNotesDraft(meso.notes || "");
-                  setNotesOpen(true);
-                }}
-              >
-                <FileText className="size-4" /> View notes
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => {
-                  setRenameDraft(meso.name);
-                  setRenameOpen(true);
-                }}
-              >
-                <Pencil className="size-4" /> Rename
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => {
-                  setStartDateDraft(toDateInputValue(meso.startedAt));
-                  setStartDateOpen(true);
-                }}
-              >
-                <CalendarDays className="size-4" /> Change start date
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setProgressOpen(true)}>
-                <TrendingUp className="size-4" /> Progressions
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={onEditMesocycle}
-                data-testid="edit-mesocycle"
-              >
-                <Dumbbell className="size-4" /> Edit mesocycle
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={onSummary}>
-                <ListChecks className="size-4" /> Summary
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() =>
-                  updateMeso((m) => {
-                    m.status = "completed";
-                  }, true)
-                }
-              >
-                <Flag className="size-4" /> End
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={resetMeso}
-                data-testid="reset-mesocycle"
-              >
-                <RotateCcw className="size-4" /> Reset mesocycle
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel>Workout</DropdownMenuLabel>
-              <DropdownMenuItem
-                onSelect={() => {
-                  setNotesDraft(day.label || "");
-                  setRelabelDraft(day.label || "");
-                  setNotesOpen(true);
-                }}
-              >
-                <Pencil className="size-4" /> New note
-              </DropdownMenuItem>
               <DropdownMenuItem
                 onSelect={() => {
                   setRelabelDraft(day.label || "");
@@ -916,14 +823,11 @@ export function WorkoutView({
               <DropdownMenuItem onSelect={() => setPickerOpen(true)}>
                 <Plus className="size-4" /> Add exercise
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setPickerOpen(true)}>
-                <Weight className="size-4" /> Bodyweight
-              </DropdownMenuItem>
               <DropdownMenuItem
                 onSelect={resetCurrentDay}
                 data-testid="reset-workout"
               >
-                <RotateCcw className="size-4" /> Reset
+                <RotateCcw className="size-4" /> Reset workout
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={goNext}>
                 <Flag className="size-4" /> End
@@ -1117,22 +1021,6 @@ export function WorkoutView({
                         {ex.maintenance
                           ? "Unset maintenance"
                           : "Set maintenance"}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onSelect={() =>
-                          updateExercise(
-                            ei,
-                            (e) => {
-                              e.assisted = !e.assisted;
-                            },
-                            true,
-                          )
-                        }
-                      >
-                        <TrendingDown className="size-4" />{" "}
-                        {ex.assisted
-                          ? "Unset assisted progression"
-                          : "Set assisted progression"}
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         onSelect={() =>
@@ -1440,63 +1328,6 @@ export function WorkoutView({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={startDateOpen} onOpenChange={setStartDateOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Change start date</DialogTitle>
-          </DialogHeader>
-          <Input
-            type="date"
-            value={startDateDraft}
-            onChange={(e) => setStartDateDraft(e.target.value)}
-            data-testid="mesocycle-start-date-input"
-          />
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setStartDateOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              data-testid="mesocycle-start-date-save"
-              onClick={() => {
-                updateMeso((m) => {
-                  m.startedAt = fromDateInputValue(startDateDraft);
-                }, true);
-                setStartDateOpen(false);
-              }}
-            >
-              Save
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Rename mesocycle</DialogTitle>
-          </DialogHeader>
-          <Input
-            value={renameDraft}
-            onChange={(e) => setRenameDraft(e.target.value)}
-          />
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setRenameOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              onClick={() => {
-                updateMeso((m) => {
-                  m.name = renameDraft.trim() || m.name;
-                }, true);
-                setRenameOpen(false);
-              }}
-            >
-              Rename
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
       <Dialog open={relabelOpen} onOpenChange={setRelabelOpen}>
         <DialogContent>
           <DialogHeader>
@@ -1522,59 +1353,6 @@ export function WorkoutView({
               Save
             </Button>
           </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={progressOpen} onOpenChange={setProgressOpen}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Progressions</DialogTitle>
-            <DialogDescription>
-              Automatic weekly targets inferred from each exercise's starting
-              rep count. Weekly ramp: {meso.intraJumpPercent}% · next-meso jump:{" "}
-              {meso.interJumpPercent}% ({meso.goal}).
-            </DialogDescription>
-          </DialogHeader>
-          <div className="max-h-[60vh] space-y-3 overflow-y-auto">
-            {meso.days
-              .flatMap((d) => d.exercises)
-              .map((ex) => (
-                <div key={ex.id} className="rounded-lg border p-3">
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <div className="text-sm font-medium">{ex.name}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {ex.muscle} · {ex.intensityLabel || "Auto"} ·{" "}
-                        {ex.repStart}-{ex.repEnd} reps · 10RM {ex.base10rm}{" "}
-                        {meso.units}
-                      </div>
-                    </div>
-                    {ex.intensityTechnique && (
-                      <Badge>{ex.intensityTechnique}</Badge>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    {Array.from({ length: meso.weeks }, (_, wi) => {
-                      const s = getWeek(ex, wi).sets[0];
-                      return (
-                        <div
-                          key={wi}
-                          className="rounded-md bg-muted/50 px-2 py-1.5 text-xs"
-                        >
-                          <div className="text-muted-foreground">
-                            wk {wi + 1}
-                          </div>
-                          <div className="font-medium">
-                            {s?.targetWeight ?? 0} {meso.units} ×{" "}
-                            {s?.targetReps ?? ex.repStart}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-          </div>
         </DialogContent>
       </Dialog>
     </div>
