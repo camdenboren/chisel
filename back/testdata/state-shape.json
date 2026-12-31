@@ -74,6 +74,7 @@
       "intraJumpPercent": 7.5,
       "interJumpPercent": 5,
       "deloadWeightCut": "none",
+      "disableSetProgression": false,
       "notes": "Block notes",
       "days": [
         {
@@ -177,6 +178,7 @@
     "displayName": "Test User",
     "mesocycleWeeks": 5,
     "deloadWeightCut": "none",
+    "disableSetProgression": false,
     "addRepMaxJumpPercents": {
       "heavy": 5,
       "moderate": 5,

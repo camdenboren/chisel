@@ -87,6 +87,7 @@ const sample = {
       intraJumpPercent: 7.5,
       interJumpPercent: 5,
       deloadWeightCut: "none",
+      disableSetProgression: false,
       notes: "Block notes",
       days: [
         {
@@ -177,6 +178,7 @@ const sample = {
     displayName: "Test User",
     mesocycleWeeks: 5,
     deloadWeightCut: "none",
+    disableSetProgression: false,
     addRepMaxJumpPercents: { heavy: 5, moderate: 5, light: 5 },
     compoundRir: { start: 3, end: 0, configured: true },
     isolationRir: { start: 3, end: 0, configured: true },

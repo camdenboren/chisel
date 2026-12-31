@@ -225,6 +225,115 @@ test("incomplete biofeedback never recommends or applies set changes", () => {
   assert.equal(next.days[0].exercises[0].sets, partialEx.sets);
 });
 
+test("disableSetProgression keeps set counts fixed while weight/reps progress", () => {
+  const settings = normalizeSettings(fixture.hydrate.settings as Settings);
+
+  const enabled = structuredClone(fixture.hydrate.mesocycle) as Mesocycle;
+  hydrateTargets(enabled, settings);
+  const disabled = structuredClone(fixture.hydrate.mesocycle) as Mesocycle;
+  disabled.disableSetProgression = true;
+  hydrateTargets(disabled, settings);
+
+  assert.ok(
+    enabled.days.some((day) =>
+      day.exercises.some((ex) =>
+        ex.weeks.some((week) => (week.recommendedSets || 0) > 0),
+      ),
+    ),
+    "baseline mesocycle should recommend set changes",
+  );
+  for (let di = 0; di < disabled.days.length; di++) {
+    for (let ei = 0; ei < disabled.days[di].exercises.length; ei++) {
+      const baseEx = enabled.days[di].exercises[ei];
+      const fixedEx = disabled.days[di].exercises[ei];
+      for (const week of fixedEx.weeks) {
+        assert.equal(week.recommendedSets || 0, 0);
+      }
+      // Weight and rep progression still apply, identical to the baseline.
+      assert.deepEqual(
+        fixedEx.weeks.map((week) => week.sets.map((s) => s.targetWeight)),
+        baseEx.weeks.map((week) => week.sets.map((s) => s.targetWeight)),
+      );
+      assert.deepEqual(
+        fixedEx.weeks.map((week) => week.sets.map((s) => s.targetReps)),
+        baseEx.weeks.map((week) => week.sets.map((s) => s.targetReps)),
+      );
+    }
+  }
+
+  // The next mesocycle keeps the flag and does not change set counts.
+  const next = nextMesocycle(disabled, settings);
+  assert.equal(next.disableSetProgression, true);
+  for (let di = 0; di < disabled.days.length; di++) {
+    for (let ei = 0; ei < disabled.days[di].exercises.length; ei++) {
+      assert.equal(
+        next.days[di].exercises[ei].sets,
+        disabled.days[di].exercises[ei].sets,
+      );
+    }
+  }
+
+  // Creation honors the request flag and falls back to the settings default.
+  const state: State = {
+    schemaVersion: 1,
+    revision: 0,
+    customExercises: [],
+    templates: [],
+    mesocycles: [],
+    settings,
+  };
+  const created = createMesocycleFromDraft(
+    {
+      name: "Fixed sets",
+      goal: "bulk",
+      units: "lb",
+      weeks: 5,
+      disableSetProgression: true,
+      days: [
+        {
+          name: "Monday",
+          muscleGroups: [
+            {
+              muscle: "Chest",
+              exerciseId: "flat-barbell-bench-press",
+              exerciseName: "Medium Grip Bench Press",
+              sets: 2,
+            },
+          ],
+        },
+      ],
+    },
+    state,
+    [],
+  );
+  assert.equal(created.disableSetProgression, true);
+  const off = createMesocycleFromDraft(
+    {
+      name: "Normal",
+      goal: "bulk",
+      units: "lb",
+      weeks: 5,
+      disableSetProgression: false,
+      days: [
+        {
+          name: "Monday",
+          muscleGroups: [
+            {
+              muscle: "Chest",
+              exerciseId: "flat-barbell-bench-press",
+              exerciseName: "Medium Grip Bench Press",
+              sets: 2,
+            },
+          ],
+        },
+      ],
+    },
+    state,
+    [],
+  );
+  assert.equal(off.disableSetProgression, false);
+});
+
 test("assisted exercises count the weight down", () => {
   const settings = normalizeSettings({});
   const state: State = {

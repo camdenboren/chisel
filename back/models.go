@@ -62,23 +62,26 @@ type TemplateMuscleGroup struct {
 }
 
 type Mesocycle struct {
-	ID               string    `json:"id"`
-	Name             string    `json:"name"`
-	Goal             string    `json:"goal"`
-	Units            string    `json:"units"`
-	Weeks            int       `json:"weeks"`
-	DaysPerWeek      int       `json:"daysPerWeek"`
-	CurrentWeek      int       `json:"currentWeek"`
-	CurrentDay       int       `json:"currentDay"`
-	CreatedAt        string    `json:"createdAt"`
-	StartedAt        string    `json:"startedAt"`
-	Status           string    `json:"status"`
-	SourceTemplate   string    `json:"sourceTemplate,omitempty"`
-	IntraJumpPercent float64   `json:"intraJumpPercent"`
-	InterJumpPercent float64   `json:"interJumpPercent"`
-	DeloadWeightCut  string    `json:"deloadWeightCut,omitempty"`
-	Notes            string    `json:"notes,omitempty"`
-	Days             []MesoDay `json:"days"`
+	ID               string  `json:"id"`
+	Name             string  `json:"name"`
+	Goal             string  `json:"goal"`
+	Units            string  `json:"units"`
+	Weeks            int     `json:"weeks"`
+	DaysPerWeek      int     `json:"daysPerWeek"`
+	CurrentWeek      int     `json:"currentWeek"`
+	CurrentDay       int     `json:"currentDay"`
+	CreatedAt        string  `json:"createdAt"`
+	StartedAt        string  `json:"startedAt"`
+	Status           string  `json:"status"`
+	SourceTemplate   string  `json:"sourceTemplate,omitempty"`
+	IntraJumpPercent float64 `json:"intraJumpPercent"`
+	InterJumpPercent float64 `json:"interJumpPercent"`
+	DeloadWeightCut  string  `json:"deloadWeightCut,omitempty"`
+	// DisableSetProgression keeps set counts fixed for the whole mesocycle
+	// while weight and rep progression continue.
+	DisableSetProgression bool      `json:"disableSetProgression,omitempty"`
+	Notes                 string    `json:"notes,omitempty"`
+	Days                  []MesoDay `json:"days"`
 }
 
 type MesoDay struct {
@@ -151,15 +154,17 @@ type RIRRange struct {
 }
 
 type Settings struct {
-	Units                 string             `json:"units"`
-	Goal                  string             `json:"goal"`
-	IntraJumpPercents     map[string]float64 `json:"intraJumpPercents"`
-	InterJumpPercents     map[string]float64 `json:"interJumpPercents"`
-	MaintenanceMuscles    []string           `json:"maintenanceMuscles"`
-	Theme                 string             `json:"theme"`
-	DisplayName           string             `json:"displayName,omitempty"`
-	MesocycleWeeks        int                `json:"mesocycleWeeks"`
-	DeloadWeightCut       string             `json:"deloadWeightCut"`
+	Units              string             `json:"units"`
+	Goal               string             `json:"goal"`
+	IntraJumpPercents  map[string]float64 `json:"intraJumpPercents"`
+	InterJumpPercents  map[string]float64 `json:"interJumpPercents"`
+	MaintenanceMuscles []string           `json:"maintenanceMuscles"`
+	Theme              string             `json:"theme"`
+	DisplayName        string             `json:"displayName,omitempty"`
+	MesocycleWeeks     int                `json:"mesocycleWeeks"`
+	DeloadWeightCut    string             `json:"deloadWeightCut"`
+	// DisableSetProgression is the default for new mesocycles.
+	DisableSetProgression bool               `json:"disableSetProgression"`
 	AddRepMaxJumpPercents map[string]float64 `json:"addRepMaxJumpPercents"`
 	CompoundRIR           RIRRange           `json:"compoundRir"`
 	IsolationRIR          RIRRange           `json:"isolationRir"`

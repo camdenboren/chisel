@@ -88,6 +88,7 @@ type BuilderState = {
   editingMesoId?: string;
   initialStartDate?: string;
   initialDeloadWeightCut?: string;
+  initialDisableSetProgression?: boolean;
   templateCategory?: string;
   templateSex?: string;
   templateDescription?: string;
@@ -536,6 +537,9 @@ export default function App() {
       goal: meso.goal,
       initialStartDate: meso.startedAt,
       initialDeloadWeightCut: meso.deloadWeightCut,
+      // Editing honors the mesocycle's own state; only the create flow
+      // (no initial value) falls back to the settings default.
+      initialDisableSetProgression: meso.disableSetProgression ?? false,
       editingMesoId: meso.id,
       key: Date.now(),
     });
@@ -791,6 +795,7 @@ export default function App() {
         initialDescription={builder.templateDescription}
         initialStartDate={builder.initialStartDate}
         initialDeloadWeightCut={builder.initialDeloadWeightCut}
+        initialDisableSetProgression={builder.initialDisableSetProgression}
         editingMesocycle={!!builder.editingMesoId}
         settings={state.settings}
         library={library}

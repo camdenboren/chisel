@@ -700,7 +700,7 @@ func HydrateTargets(m *Mesocycle, settings Settings) {
 			ex := &m.Days[di].Exercises[ei]
 			for wi := range ex.Weeks {
 				week := &ex.Weeks[wi]
-				if isDeloadWeek(m.Weeks, week.Week) {
+				if isDeloadWeek(m.Weeks, week.Week) || m.DisableSetProgression {
 					week.RecommendedSets = 0
 					continue
 				}
@@ -738,17 +738,18 @@ type DraftDay struct {
 }
 
 type CreateMesocycleRequest struct {
-	Name             string     `json:"name"`
-	Goal             string     `json:"goal"`
-	Units            string     `json:"units"`
-	Weeks            int        `json:"weeks"`
-	StartedAt        string     `json:"startedAt,omitempty"`
-	SourceTemplate   string     `json:"sourceTemplate,omitempty"`
-	IntraJumpPercent *float64   `json:"intraJumpPercent,omitempty"`
-	InterJumpPercent *float64   `json:"interJumpPercent,omitempty"`
-	DeloadWeightCut  string     `json:"deloadWeightCut,omitempty"`
-	Notes            string     `json:"notes,omitempty"`
-	Days             []DraftDay `json:"days"`
+	Name                  string     `json:"name"`
+	Goal                  string     `json:"goal"`
+	Units                 string     `json:"units"`
+	Weeks                 int        `json:"weeks"`
+	StartedAt             string     `json:"startedAt,omitempty"`
+	SourceTemplate        string     `json:"sourceTemplate,omitempty"`
+	IntraJumpPercent      *float64   `json:"intraJumpPercent,omitempty"`
+	InterJumpPercent      *float64   `json:"interJumpPercent,omitempty"`
+	DeloadWeightCut       string     `json:"deloadWeightCut,omitempty"`
+	DisableSetProgression *bool      `json:"disableSetProgression,omitempty"`
+	Notes                 string     `json:"notes,omitempty"`
+	Days                  []DraftDay `json:"days"`
 }
 
 func findExerciseDefinition(id, name string, state State) (Exercise, bool) {
@@ -823,22 +824,27 @@ func CreateMesocycleFromDraft(req CreateMesocycleRequest, state State) Mesocycle
 	if deloadWeightCut == "" {
 		deloadWeightCut = state.Settings.DeloadWeightCut
 	}
+	disableSetProgression := state.Settings.DisableSetProgression
+	if req.DisableSetProgression != nil {
+		disableSetProgression = *req.DisableSetProgression
+	}
 	m := Mesocycle{
-		ID:               newID("meso"),
-		Name:             name,
-		Goal:             goal,
-		Units:            units,
-		Weeks:            weeks,
-		CreatedAt:        nowISO(),
-		StartedAt:        normalizeStartDate(req.StartedAt),
-		Status:           "active",
-		SourceTemplate:   req.SourceTemplate,
-		IntraJumpPercent: intraJump,
-		InterJumpPercent: interJump,
-		DeloadWeightCut:  normalizeDeloadWeightCut(deloadWeightCut),
-		Notes:            req.Notes,
-		CurrentWeek:      1,
-		CurrentDay:       0,
+		ID:                    newID("meso"),
+		Name:                  name,
+		Goal:                  goal,
+		Units:                 units,
+		Weeks:                 weeks,
+		CreatedAt:             nowISO(),
+		StartedAt:             normalizeStartDate(req.StartedAt),
+		Status:                "active",
+		SourceTemplate:        req.SourceTemplate,
+		IntraJumpPercent:      intraJump,
+		InterJumpPercent:      interJump,
+		DeloadWeightCut:       normalizeDeloadWeightCut(deloadWeightCut),
+		DisableSetProgression: disableSetProgression,
+		Notes:                 req.Notes,
+		CurrentWeek:           1,
+		CurrentDay:            0,
 	}
 	if len(req.Days) == 0 {
 		req.Days = []DraftDay{{Name: "Monday", Label: "Full Body"}}
@@ -1059,14 +1065,17 @@ func NextMesocycle(prev Mesocycle, settings Settings) Mesocycle {
 			ne.SecondaryMuscles = append([]string{}, pe.SecondaryMuscles...)
 			maintenance := pe.Maintenance || settings.IsMaintenanceMuscle(pe.Muscle)
 			if !maintenance && jump > 0 {
-				// Set progression from biofeedback.
-				if fb := latestFeedback(pe); feedbackComplete(fb) {
-					newSets := CalculateSets(pe.Sets, MapBiofeedback(*fb))
-					// Minimal pump + soreness (< 4) should add at least one set next meso.
-					if fb.Pump+fb.Soreness < 4 && newSets <= pe.Sets {
-						newSets = pe.Sets + 1
+				// Set progression from biofeedback, unless the previous
+				// mesocycle disabled it (the flag carries over).
+				if !prev.DisableSetProgression {
+					if fb := latestFeedback(pe); feedbackComplete(fb) {
+						newSets := CalculateSets(pe.Sets, MapBiofeedback(*fb))
+						// Minimal pump + soreness (< 4) should add at least one set next meso.
+						if fb.Pump+fb.Soreness < 4 && newSets <= pe.Sets {
+							newSets = pe.Sets + 1
+						}
+						ne.Sets = clamp(newSets, 1, 8)
 					}
-					ne.Sets = clamp(newSets, 1, 8)
 				}
 
 				// Starting weight / rep progression.

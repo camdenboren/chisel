@@ -138,6 +138,8 @@ export interface Mesocycle {
   intraJumpPercent: number;
   interJumpPercent: number;
   deloadWeightCut?: string;
+  /** When true, set counts stay fixed for the whole mesocycle. */
+  disableSetProgression?: boolean;
   notes?: string;
   days: MesoDay[];
 }
@@ -158,6 +160,8 @@ export interface Settings {
   displayName?: string;
   mesocycleWeeks: number;
   deloadWeightCut?: string;
+  /** Default for new mesocycles: disable set progression. */
+  disableSetProgression?: boolean;
   addRepMaxJumpPercents: Record<string, number>;
   compoundRir: RIRRange;
   isolationRir: RIRRange;
@@ -213,6 +217,7 @@ export interface CreateMesocycleRequest {
   intraJumpPercent?: number;
   interJumpPercent?: number;
   deloadWeightCut?: string;
+  disableSetProgression?: boolean;
   notes?: string;
   days: DraftDay[];
 }

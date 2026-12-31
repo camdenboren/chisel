@@ -66,6 +66,7 @@ export function BuilderView({
   initialDescription = "",
   initialStartDate,
   initialDeloadWeightCut,
+  initialDisableSetProgression,
   editingMesocycle = false,
   settings,
   library,
@@ -88,6 +89,7 @@ export function BuilderView({
   initialDescription?: string;
   initialStartDate?: string;
   initialDeloadWeightCut?: string;
+  initialDisableSetProgression?: boolean;
   editingMesocycle?: boolean;
   settings: Settings;
   library: Exercise[];
@@ -124,6 +126,9 @@ export function BuilderView({
   );
   const [deloadWeightCut, setDeloadWeightCut] = React.useState(
     initialDeloadWeightCut || settings.deloadWeightCut || "none",
+  );
+  const [disableSetProgression, setDisableSetProgression] = React.useState(
+    initialDisableSetProgression ?? settings.disableSetProgression ?? false,
   );
   const [tplCategory, setTplCategory] = React.useState(initialCategory);
   const [tplSex, setTplSex] = React.useState(initialSex);
@@ -272,6 +277,7 @@ export function BuilderView({
         intraJumpPercent: settings.intraJumpPercents[goal] ?? 0,
         interJumpPercent: settings.interJumpPercents[goal] ?? 0,
         deloadWeightCut,
+        disableSetProgression,
         days,
       };
       if (editingMesocycle && onUpdateMesocycle) {
@@ -844,6 +850,21 @@ export function BuilderView({
                 </SelectContent>
               </Select>
             </div>
+            <label className="flex cursor-pointer items-start gap-2 rounded-md border p-3 text-sm">
+              <Checkbox
+                checked={disableSetProgression}
+                onCheckedChange={(v) => setDisableSetProgression(!!v)}
+                className="mt-0.5"
+                data-testid="mesocycle-disable-set-progression"
+              />
+              <span>
+                <span className="font-medium">Disable set progression</span>
+                <span className="block text-xs text-muted-foreground">
+                  Keep the set count fixed for this mesocycle. Weight and rep
+                  progression continue as usual.
+                </span>
+              </span>
+            </label>
             {error && <p className="text-sm text-destructive">{error}</p>}
           </div>
           <DialogFooter>

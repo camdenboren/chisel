@@ -37,6 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: "dark",
   mesocycleWeeks: 5,
   deloadWeightCut: "none",
+  disableSetProgression: false,
   addRepMaxJumpPercents: { ...DEFAULT_ADD_REP_MAX_JUMP_PERCENTS },
   compoundRir: { start: 3, end: 0, configured: true },
   isolationRir: { start: 3, end: 0, configured: true },
@@ -69,6 +70,7 @@ export function normalizeSettings(settings?: Partial<Settings>): Settings {
     maintenanceMuscles: settings?.maintenanceMuscles || [],
     mesocycleWeeks: settings?.mesocycleWeeks || 5,
     deloadWeightCut: normalizeDeloadWeightCut(settings?.deloadWeightCut),
+    disableSetProgression: !!settings?.disableSetProgression,
     addRepMaxJumpPercents: normalizeAddRepMaxJumpPercents(
       settings?.addRepMaxJumpPercents,
     ),
@@ -929,10 +931,12 @@ export function hydrateTargets(m: Mesocycle, settingsInput: Settings): void {
 
   // Set recommendations are muscle-group based: acute pump/effort from this
   // session, delayed soreness/joint from the next session training the muscle.
+  // Disabled mesocycles keep their set counts fixed; weight and rep
+  // progression still apply.
   for (const [di, day] of m.days.entries()) {
     for (const ex of day.exercises) {
       ex.weeks.forEach((week, wi) => {
-        if (isDeloadWeek(m.weeks, week.week)) {
+        if (isDeloadWeek(m.weeks, week.week) || m.disableSetProgression) {
           week.recommendedSets = 0;
           return;
         }
@@ -1013,6 +1017,8 @@ export function createMesocycleFromDraft(
     intraJumpPercent,
     interJumpPercent,
     deloadWeightCut,
+    disableSetProgression:
+      req.disableSetProgression ?? settings.disableSetProgression ?? false,
     notes: req.notes,
     days: draftDays.map((dd, di) => ({
       id: dd.id || uid("day"),
@@ -1136,6 +1142,8 @@ export function updateMesocycleFromDraft(
   m.deloadWeightCut = normalizeDeloadWeightCut(
     req.deloadWeightCut || m.deloadWeightCut || settings.deloadWeightCut,
   );
+  m.disableSetProgression =
+    req.disableSetProgression ?? m.disableSetProgression ?? false;
   if (req.sourceTemplate !== undefined) m.sourceTemplate = req.sourceTemplate;
   if (req.notes !== undefined) m.notes = req.notes;
   if (goal !== prev.goal) {
@@ -1405,29 +1413,31 @@ export function nextMesocycle(
       const maintenance = isMaintenanceExercise(prevEx, settings);
       if (maintenance || jump <= 0) continue;
 
-      let latestFeedback: Biofeedback | undefined;
-      const lastTrainingWeek =
-        prevEx.weeks.length > 1
-          ? prevEx.weeks.length - 2
-          : prevEx.weeks.length - 1;
-      for (let i = lastTrainingWeek; i >= 0; i--) {
-        if (prevEx.weeks[i].feedback) {
-          latestFeedback = prevEx.weeks[i].feedback;
-          break;
+      if (!prev.disableSetProgression) {
+        let latestFeedback: Biofeedback | undefined;
+        const lastTrainingWeek =
+          prevEx.weeks.length > 1
+            ? prevEx.weeks.length - 2
+            : prevEx.weeks.length - 1;
+        for (let i = lastTrainingWeek; i >= 0; i--) {
+          if (prevEx.weeks[i].feedback) {
+            latestFeedback = prevEx.weeks[i].feedback;
+            break;
+          }
         }
-      }
-      if (isFeedbackComplete(latestFeedback)) {
-        let newSets = calculateSets(
-          prevEx.sets,
-          mapBiofeedback(latestFeedback!),
-        );
-        if (
-          latestFeedback!.pump + latestFeedback!.soreness < 4 &&
-          newSets <= prevEx.sets
-        ) {
-          newSets = prevEx.sets + 1;
+        if (isFeedbackComplete(latestFeedback)) {
+          let newSets = calculateSets(
+            prevEx.sets,
+            mapBiofeedback(latestFeedback!),
+          );
+          if (
+            latestFeedback!.pump + latestFeedback!.soreness < 4 &&
+            newSets <= prevEx.sets
+          ) {
+            newSets = prevEx.sets + 1;
+          }
+          ex.sets = clamp(newSets, 1, 8);
         }
-        ex.sets = clamp(newSets, 1, 8);
       }
       const progression = nextProgressionTargets(prevEx, jump);
       ex.base10rm = progression.base10rm;

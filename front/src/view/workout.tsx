@@ -611,7 +611,9 @@ export function WorkoutView({
         currentEx.weeks[weekIdx] = { week: currentWeek, sets: [] };
       }
       currentEx.weeks[weekIdx].feedback = feedback;
-      currentEx.weeks[weekIdx].applyRecommendedSets = applySets;
+      // Mesocycles with set progression disabled keep their set counts fixed.
+      const allowSetChanges = applySets && !m.disableSetProgression;
+      currentEx.weeks[weekIdx].applyRecommendedSets = allowSetChanges;
 
       // This session's lagging feedback finalizes the previous workout that
       // trained the same muscle. Apply (or revert) its recommendation only on
@@ -620,7 +622,7 @@ export function WorkoutView({
       if (!prev) return;
       const prevDay = m.days[prev.dayIdx];
       if (!prevDay) return;
-      const tuple = applySets
+      const tuple = allowSetChanges
         ? muscleFeedbackForSession(
             m,
             prev.dayIdx,
@@ -628,7 +630,7 @@ export function WorkoutView({
             currentEx.muscle,
           )
         : null;
-      if (applySets && !tuple) return;
+      if (allowSetChanges && !tuple) return;
       for (const prevEx of prevDay.exercises) {
         if (!targetsMuscle(prevEx, currentEx.muscle)) continue;
         const prevWeek = prevEx.weeks[prev.weekIdx];
@@ -637,7 +639,9 @@ export function WorkoutView({
             ? prevWeek.sets.length
             : prevEx.sets;
         const nextCount =
-          applySets && tuple ? calculateSets(baseCount, tuple) : baseCount;
+          allowSetChanges && tuple
+            ? calculateSets(baseCount, tuple)
+            : baseCount;
         if (nextCount <= 0) continue;
         prevEx.sets = nextCount;
         for (let wi = prev.weekIdx + 1; wi < m.weeks; wi++) {
@@ -1337,6 +1341,7 @@ export function WorkoutView({
           feedbackHasEarlierHit
         }
         showPumpEffort={feedbackMode === "full"}
+        showSetProgression={!meso.disableSetProgression}
         onSave={(fb, rec, apply) => {
           if (feedbackTarget)
             applyFeedback(feedbackTarget.exIdx, fb, rec, apply);

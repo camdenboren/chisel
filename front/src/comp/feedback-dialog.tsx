@@ -98,6 +98,7 @@ export function FeedbackDialog({
   previousContext,
   showRecovery = true,
   showPumpEffort = true,
+  showSetProgression = true,
   onSave,
 }: {
   open: boolean;
@@ -108,6 +109,7 @@ export function FeedbackDialog({
   previousContext?: PreviousWorkoutFeedbackContext;
   showRecovery?: boolean;
   showPumpEffort?: boolean;
+  showSetProgression?: boolean;
   onSave: (
     feedback: Biofeedback,
     recommendedSets: number,
@@ -239,56 +241,58 @@ export function FeedbackDialog({
                 </p>
               </div>
               {recoveryGroups.map(renderGroup)}
-              {recommended !== null && previousContext && (
-                <div
-                  className="space-y-3 rounded-lg border bg-background/60 p-3"
-                  data-testid="previous-set-recommendation"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="text-sm">
-                      <div className="font-medium">
-                        Set progression recommendation
+              {showSetProgression &&
+                recommended !== null &&
+                previousContext && (
+                  <div
+                    className="space-y-3 rounded-lg border bg-background/60 p-3"
+                    data-testid="previous-set-recommendation"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="text-sm">
+                        <div className="font-medium">
+                          Set progression recommendation
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          Based on the previous {muscle.toLowerCase()} workout's
+                          pump/effort plus the soreness/joint above. Applying
+                          only changes its future weeks.
+                        </div>
                       </div>
-                      <div className="text-xs text-muted-foreground">
-                        Based on the previous {muscle.toLowerCase()} workout's
-                        pump/effort plus the soreness/joint above. Applying only
-                        changes its future weeks.
-                      </div>
+                      <Badge
+                        variant={
+                          recommended !== previousContext.sets
+                            ? "default"
+                            : "secondary"
+                        }
+                        data-testid="recommended-sets"
+                      >
+                        {previousContext.sets} → {recommended} sets
+                      </Badge>
                     </div>
-                    <Badge
-                      variant={
-                        recommended !== previousContext.sets
-                          ? "default"
-                          : "secondary"
-                      }
-                      data-testid="recommended-sets"
-                    >
-                      {previousContext.sets} → {recommended} sets
-                    </Badge>
+                    <label className="flex cursor-pointer items-center gap-2 text-sm">
+                      <Checkbox
+                        checked={applySets}
+                        onCheckedChange={(v) => {
+                          const nextApply = !!v;
+                          setApplySets(nextApply);
+                          onSave(
+                            sanitizeFeedback(
+                              feedback,
+                              showRecovery,
+                              showPumpEffort,
+                            ),
+                            recommended ?? 0,
+                            nextApply,
+                          );
+                        }}
+                        data-testid="apply-recommended-sets"
+                      />
+                      Apply recommended set count to previous workout's future
+                      weeks
+                    </label>
                   </div>
-                  <label className="flex cursor-pointer items-center gap-2 text-sm">
-                    <Checkbox
-                      checked={applySets}
-                      onCheckedChange={(v) => {
-                        const nextApply = !!v;
-                        setApplySets(nextApply);
-                        onSave(
-                          sanitizeFeedback(
-                            feedback,
-                            showRecovery,
-                            showPumpEffort,
-                          ),
-                          recommended ?? 0,
-                          nextApply,
-                        );
-                      }}
-                      data-testid="apply-recommended-sets"
-                    />
-                    Apply recommended set count to previous workout's future
-                    weeks
-                  </label>
-                </div>
-              )}
+                )}
             </section>
           )}
           {showPumpEffort && (

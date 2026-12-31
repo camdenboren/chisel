@@ -740,6 +740,71 @@ func TestRecommendedSetsUseMuscleGroupFeedback(t *testing.T) {
 	}
 }
 
+func TestDisableSetProgressionKeepsSetsFixed(t *testing.T) {
+	state := DefaultState()
+	days := []DraftDay{
+		{Name: "Monday", MuscleGroups: []DraftMuscleGroup{
+			{Muscle: "Chest", ExerciseID: "flat-barbell-bench-press", Sets: 2},
+		}},
+		{Name: "Thursday", MuscleGroups: []DraftMuscleGroup{
+			{Muscle: "Chest", ExerciseID: "cable-flye", Sets: 2},
+		}},
+	}
+	trueVal, falseVal := true, false
+
+	fixed := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name:                  "Fixed sets",
+		Weeks:                 4,
+		DisableSetProgression: &trueVal,
+		Days:                  days,
+	}, state)
+	normal := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name:                  "Normal",
+		Weeks:                 4,
+		DisableSetProgression: &falseVal,
+		Days:                  days,
+	}, state)
+	if !fixed.DisableSetProgression {
+		t.Fatal("request flag should enable disableSetProgression")
+	}
+	if normal.DisableSetProgression {
+		t.Fatal("explicit false request flag should stay false")
+	}
+	state.Settings.DisableSetProgression = true
+	if !CreateMesocycleFromDraft(CreateMesocycleRequest{Name: "Default", Weeks: 4, Days: days}, state).DisableSetProgression {
+		t.Fatal("settings default should apply when the request omits the flag")
+	}
+	state.Settings.DisableSetProgression = false
+
+	// Complete muscle-group feedback on both mesocycles; only the enabled one
+	// gets a set recommendation.
+	for _, m := range []*Mesocycle{&fixed, &normal} {
+		m.Days[0].Exercises[0].Weeks[0].Feedback = &Biofeedback{Pump: 2, Effort: 2, Soreness: 4, Joint: 4}
+		m.Days[1].Exercises[0].Weeks[0].Feedback = &Biofeedback{Pump: 2, Effort: 2, Soreness: 4, Joint: 4}
+		HydrateTargets(m, state.Settings)
+	}
+	if got := fixed.Days[0].Exercises[0].Weeks[0].RecommendedSets; got != 0 {
+		t.Fatalf("disabled mesocycle should not recommend sets, got %d want 0", got)
+	}
+	if got := normal.Days[0].Exercises[0].Weeks[0].RecommendedSets; got != 1 {
+		t.Fatalf("enabled mesocycle should recommend sets, got %d want 1", got)
+	}
+	// Weight progression still applies on the disabled mesocycle.
+	fixedBench := fixed.Days[0].Exercises[0]
+	if fixedBench.Weeks[0].Sets[0].TargetWeight == fixedBench.Weeks[2].Sets[0].TargetWeight {
+		t.Fatal("disabled mesocycle should still progress target weight")
+	}
+
+	// The next mesocycle inherits the flag and keeps set counts fixed.
+	next := NextMesocycle(fixed, state.Settings)
+	if !next.DisableSetProgression {
+		t.Fatal("next mesocycle should inherit disableSetProgression")
+	}
+	if got := next.Days[0].Exercises[0].Sets; got != fixed.Days[0].Exercises[0].Sets {
+		t.Fatalf("next mesocycle sets = %d, want unchanged %d", got, fixed.Days[0].Exercises[0].Sets)
+	}
+}
+
 func TestMuscleGroupFeedbackAveragesAndFindsNextSession(t *testing.T) {
 	state := DefaultState()
 	m := CreateMesocycleFromDraft(CreateMesocycleRequest{

@@ -197,6 +197,29 @@ export function SettingsView({
 
           <Card className="gap-3 py-4 shadow-none">
             <CardHeader className="px-4">
+              <CardTitle className="text-base">Set progression</CardTitle>
+              <CardDescription>
+                When set progression is disabled, set counts default to staying
+                fixed across the mesocycle while weight and rep progression
+                continue.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="px-4">
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
+                <Checkbox
+                  checked={!!draft.disableSetProgression}
+                  onCheckedChange={(v) =>
+                    setDraft({ ...draft, disableSetProgression: !!v })
+                  }
+                  data-testid="settings-disable-set-progression"
+                />
+                Disable set progression
+              </label>
+            </CardContent>
+          </Card>
+
+          <Card className="gap-3 py-4 shadow-none">
+            <CardHeader className="px-4">
               <CardTitle className="text-base">RIR ranges</CardTitle>
               <CardDescription>
                 Target RIR progresses from start to end across a mesocycle. Use
