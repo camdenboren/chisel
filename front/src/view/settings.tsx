@@ -251,9 +251,7 @@ export function SettingsView({
                     <div className="text-sm font-medium">{label}</div>
                     <div className="grid grid-cols-2 gap-2">
                       <div className="space-y-1">
-                        <Label className="text-xs">
-                          Start RIR (-1 = failure)
-                        </Label>
+                        <Label className="text-xs">Start RIR</Label>
                         <NumberInput
                           min={-1}
                           max={4}
@@ -263,9 +261,7 @@ export function SettingsView({
                         />
                       </div>
                       <div className="space-y-1">
-                        <Label className="text-xs">
-                          End RIR (-1 = failure, 0 = completed rep)
-                        </Label>
+                        <Label className="text-xs">End RIR</Label>
                         <NumberInput
                           min={-1}
                           max={4}

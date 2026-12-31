@@ -15,6 +15,7 @@ import type {
   CreateMesocycleRequest,
   Exercise,
   Mesocycle,
+  RIRRange,
   Settings,
   State,
   Template,
@@ -89,6 +90,8 @@ type BuilderState = {
   initialStartDate?: string;
   initialDeloadWeightCut?: string;
   initialDisableSetProgression?: boolean;
+  initialCompoundRir?: RIRRange;
+  initialIsolationRir?: RIRRange;
   templateCategory?: string;
   templateSex?: string;
   templateDescription?: string;
@@ -540,6 +543,8 @@ export default function App() {
       // Editing honors the mesocycle's own state; only the create flow
       // (no initial value) falls back to the settings default.
       initialDisableSetProgression: meso.disableSetProgression ?? false,
+      initialCompoundRir: meso.compoundRir,
+      initialIsolationRir: meso.isolationRir,
       editingMesoId: meso.id,
       key: Date.now(),
     });
@@ -796,6 +801,8 @@ export default function App() {
         initialStartDate={builder.initialStartDate}
         initialDeloadWeightCut={builder.initialDeloadWeightCut}
         initialDisableSetProgression={builder.initialDisableSetProgression}
+        initialCompoundRir={builder.initialCompoundRir}
+        initialIsolationRir={builder.initialIsolationRir}
         editingMesocycle={!!builder.editingMesoId}
         settings={state.settings}
         library={library}

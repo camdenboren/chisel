@@ -88,6 +88,8 @@ const sample = {
       interJumpPercent: 5,
       deloadWeightCut: "none",
       disableSetProgression: false,
+      compoundRir: { start: 4, end: 1, configured: true },
+      isolationRir: { start: 2, end: 0, configured: true },
       notes: "Block notes",
       days: [
         {

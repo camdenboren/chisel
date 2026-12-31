@@ -543,6 +543,132 @@ test("default rep ranges derive from the configured RIR target", () => {
   assert.equal(mOrphanHigh.days[0].exercises[0].repEnd, 12);
 });
 
+test("mesocycle RIR overrides win over settings and clear when omitted", () => {
+  const settings = normalizeSettings({});
+  const state: State = {
+    schemaVersion: 1,
+    revision: 0,
+    customExercises: [],
+    templates: [],
+    mesocycles: [],
+    settings,
+  };
+  const library: Exercise[] = [
+    {
+      id: "flat-barbell-bench-press",
+      name: "Flat Barbell Bench Press",
+      muscle: "Chest",
+      equipment: "Barbell",
+      repStart: 7,
+      repEnd: 10,
+      base10rm: 185,
+      weightIncrement: 2.5,
+      isCompound: true,
+    },
+    {
+      id: "barbell-curl",
+      name: "Barbell Curl Normal Grip",
+      muscle: "Biceps",
+      equipment: "Barbell",
+      repStart: 13,
+      repEnd: 16,
+      base10rm: 70,
+      weightIncrement: 2.5,
+      isCompound: false,
+    },
+  ];
+  const muscleGroups = [
+    {
+      muscle: "Chest",
+      exerciseId: "flat-barbell-bench-press",
+      exerciseName: "Flat Barbell Bench Press",
+      sets: 2,
+    },
+    {
+      muscle: "Biceps",
+      exerciseId: "barbell-curl",
+      exerciseName: "Barbell Curl Normal Grip",
+      sets: 2,
+    },
+  ];
+  const req: CreateMesocycleRequest = {
+    name: "Override",
+    goal: "bulk",
+    units: "lb",
+    weeks: 5,
+    deloadWeightCut: "none",
+    days: [{ name: "Monday", muscleGroups }],
+  };
+
+  // Without overrides the mesocycle follows the global 3→0 settings.
+  const plain = createMesocycleFromDraft(req, state, library);
+  assert.equal(plain.compoundRir, undefined);
+  assert.equal(plain.isolationRir, undefined);
+  assert.equal(plain.days[0].exercises[0].rirStart, 3);
+  assert.equal(plain.days[0].exercises[0].rirEnd, 0);
+
+  // Overrides drive the derived rep ranges and weekly targets instead:
+  // the Heavy bench runs 9-11 at 1→-1 RIR and the Moderate curl 12-14 at
+  // 4→2 RIR.
+  const overridden = createMesocycleFromDraft(
+    {
+      ...req,
+      compoundRir: { start: 1, end: -1 },
+      isolationRir: { start: 4, end: 2 },
+    },
+    state,
+    library,
+  );
+  assert.deepEqual(overridden.compoundRir, {
+    start: 1,
+    end: -1,
+    configured: true,
+  });
+  assert.deepEqual(overridden.isolationRir, {
+    start: 4,
+    end: 2,
+    configured: true,
+  });
+  const bench = overridden.days[0].exercises[0];
+  const curl = overridden.days[0].exercises[1];
+  assert.equal(bench.rirStart, 1);
+  assert.equal(bench.rirEnd, -1);
+  assert.equal(bench.repStart, 9);
+  assert.equal(bench.repEnd, 11);
+  assert.equal(curl.rirStart, 4);
+  assert.equal(curl.rirEnd, 2);
+  assert.equal(curl.repStart, 12);
+  assert.equal(curl.repEnd, 14);
+
+  // Hydrated weekly targets follow the overrides: 1→-1 across the four
+  // training weeks, resetting to the start on the deload week.
+  [1, 1, 0, -1].forEach((expected, i) => {
+    assert.equal(
+      bench.weeks[i].sets[0].targetRir,
+      expected,
+      `bench week ${i + 1}`,
+    );
+  });
+  assert.equal(bench.weeks[4].sets[0].targetRir, 1);
+
+  // The next mesocycle carries the overrides over.
+  const next = nextMesocycle(overridden, settings);
+  assert.deepEqual(next.compoundRir, { start: 1, end: -1, configured: true });
+  assert.deepEqual(next.isolationRir, { start: 4, end: 2, configured: true });
+
+  // Updating without overrides clears them so the mesocycle follows the
+  // global settings again.
+  const updated = updateMesocycleFromDraft(
+    overridden,
+    { ...req, days: mesocycleToDraftDays(overridden) },
+    state,
+    library,
+  );
+  assert.equal(updated.compoundRir, undefined);
+  assert.equal(updated.isolationRir, undefined);
+  assert.equal(updated.days[0].exercises[0].rirStart, 3);
+});
+
 test("reset helpers clear set logs, feedback, and mesocycle progress", () => {
   const m = structuredClone(fixture.hydrate.mesocycle) as Mesocycle;
   const settings = normalizeSettings(fixture.hydrate.settings as Settings);

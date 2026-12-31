@@ -746,7 +746,22 @@ export function targetRIR(
   weeks: number,
   settings: Settings,
 ): number {
-  const range = ex.isCompound ? settings.compoundRir : settings.isolationRir;
+  return targetRIRFromRange(
+    ex,
+    week,
+    weeks,
+    ex.isCompound ? settings.compoundRir : settings.isolationRir,
+    settings,
+  );
+}
+
+function targetRIRFromRange(
+  ex: MesoExercise,
+  week: number,
+  weeks: number,
+  range: RIRRange,
+  settings: Settings,
+): number {
   const tw = trainingWeeks(weeks);
   if (isMaintenanceExercise(ex, settings) || tw <= 1) return range.start;
   const effectiveWeek = progressWeek(week, weeks);
@@ -842,9 +857,7 @@ export function hydrateTargets(m: Mesocycle, settingsInput: Settings): void {
       ex.weightIncrement = ex.weightIncrement || 5;
       ex.repStart = ex.repStart || 12;
       ex.repEnd = Math.max(ex.repStart, ex.repEnd || ex.repStart + 3);
-      const range = ex.isCompound
-        ? settings.compoundRir
-        : settings.isolationRir;
+      const range = rirRangeForMesocycle(m, ex.isCompound, settings);
       ex.rirStart = range.start;
       ex.rirEnd = range.end;
       const intensity = inferIntensity(ex, m.weeks, m.intraJumpPercent);
@@ -879,7 +892,13 @@ export function hydrateTargets(m: Mesocycle, settingsInput: Settings): void {
             ex.weightIncrement,
           );
         }
-        const trir = targetRIR(ex, week.week, m.weeks, settings);
+        const trir = targetRIRFromRange(
+          ex,
+          week.week,
+          m.weeks,
+          range,
+          settings,
+        );
         const setCount =
           deload && ex.weeks[0]?.sets.length
             ? ex.weeks[0].sets.length
@@ -1015,6 +1034,44 @@ function rirRangeFor(compound: boolean, settings: Settings) {
   return compound ? settings.compoundRir : settings.isolationRir;
 }
 
+// rirRangeForMesocycle resolves the RIR range for an exercise, honoring the
+// mesocycle's per-tier overrides when set and otherwise falling back to the
+// global settings.
+function rirRangeForMesocycle(
+  overrides: { compoundRir?: RIRRange; isolationRir?: RIRRange } | null,
+  compound: boolean,
+  settings: Settings,
+): RIRRange {
+  if (overrides) {
+    if (compound && overrides.compoundRir) return overrides.compoundRir;
+    if (!compound && overrides.isolationRir) return overrides.isolationRir;
+  }
+  return rirRangeFor(compound, settings);
+}
+
+function clampRirRange(range: RIRRange): RIRRange {
+  return {
+    start: clamp(Math.round(range.start), -1, 4),
+    end: clamp(Math.round(range.end), -1, 4),
+    configured: true,
+  };
+}
+
+// normalizeMesoRirRanges clamps requested mesocycle RIR overrides, keeping
+// explicit zero values (unlike normalizeRirRange, which treats an unset zero
+// range as "use defaults").
+function normalizeMesoRirRanges(req: {
+  compoundRir?: RIRRange;
+  isolationRir?: RIRRange;
+}): { compoundRir?: RIRRange; isolationRir?: RIRRange } {
+  return {
+    compoundRir: req.compoundRir ? clampRirRange(req.compoundRir) : undefined,
+    isolationRir: req.isolationRir
+      ? clampRirRange(req.isolationRir)
+      : undefined,
+  };
+}
+
 export function createMesocycleFromDraft(
   req: CreateMesocycleRequest,
   stateInput: State,
@@ -1046,6 +1103,7 @@ export function createMesocycleFromDraft(
       ? req.days
       : [{ name: "Monday", label: "Full Body", muscleGroups: [] }];
   const dayNames = defaultDayNames(draftDays.length);
+  const rirOverrides = normalizeMesoRirRanges(req);
 
   const m: Mesocycle = {
     id: uid("meso"),
@@ -1065,6 +1123,8 @@ export function createMesocycleFromDraft(
     deloadWeightCut,
     disableSetProgression:
       req.disableSetProgression ?? settings.disableSetProgression ?? false,
+    compoundRir: rirOverrides.compoundRir,
+    isolationRir: rirOverrides.isolationRir,
     notes: req.notes,
     days: draftDays.map((dd, di) => ({
       id: dd.id || uid("day"),
@@ -1094,7 +1154,7 @@ export function createMesocycleFromDraft(
             custom: true,
           } as Exercise);
         const compound = def.isCompound;
-        const range = rirRangeFor(compound, settings);
+        const range = rirRangeForMesocycle(rirOverrides, compound, settings);
         const derived = defaultRepRangeForRIR(
           inferIntensity({ repStart: def.repStart }, 1).label,
           range,
@@ -1191,6 +1251,12 @@ export function updateMesocycleFromDraft(
   );
   m.disableSetProgression =
     req.disableSetProgression ?? m.disableSetProgression ?? false;
+  // Per-mesocycle RIR overrides: the builder sends them when custom RIR
+  // targets are enabled; omitting them clears any previous override so the
+  // mesocycle follows the global settings again.
+  const rirOverrides = normalizeMesoRirRanges(req);
+  m.compoundRir = rirOverrides.compoundRir;
+  m.isolationRir = rirOverrides.isolationRir;
   if (req.sourceTemplate !== undefined) m.sourceTemplate = req.sourceTemplate;
   if (req.notes !== undefined) m.notes = req.notes;
   if (goal !== prev.goal) {
@@ -1301,7 +1367,11 @@ export function updateMesocycleFromDraft(
             isCompound: false,
             custom: true,
           } as Exercise);
-        const range = rirRangeFor(source.isCompound, settings);
+        const range = rirRangeForMesocycle(
+          rirOverrides,
+          source.isCompound,
+          settings,
+        );
         const derived = defaultRepRangeForRIR(
           inferIntensity({ repStart: source.repStart }, 1).label,
           range,

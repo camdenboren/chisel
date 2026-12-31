@@ -449,11 +449,43 @@ func rirRangeFor(ex MesoExercise, settings Settings) RIRRange {
 	return settings.IsolationRIR
 }
 
+// rirRangeForMesocycle resolves the RIR range for an exercise, honoring the
+// mesocycle's per-tier overrides when set and otherwise falling back to the
+// global settings.
+func rirRangeForMesocycle(m *Mesocycle, ex MesoExercise, settings Settings) RIRRange {
+	if m != nil {
+		if ex.IsCompound && m.CompoundRIR != nil {
+			return *m.CompoundRIR
+		}
+		if !ex.IsCompound && m.IsolationRIR != nil {
+			return *m.IsolationRIR
+		}
+	}
+	return rirRangeFor(ex, settings)
+}
+
+// normalizeMesoRIRRange clamps a mesocycle RIR override in place, keeping
+// explicit zero values (unlike normalizeRIRRange, which treats an unset
+// zero range as "use defaults").
+func normalizeMesoRIRRange(r *RIRRange) *RIRRange {
+	if r == nil {
+		return nil
+	}
+	return &RIRRange{
+		Start:      clamp(r.Start, -1, 4),
+		End:        clamp(r.End, -1, 4),
+		Configured: true,
+	}
+}
+
 // TargetRIR progresses from the configured start RIR to end RIR.
 // RIR 0 means the last rep was completed without failure; RIR -1 represents
 // an actual failed rep.
 func TargetRIR(ex MesoExercise, week, weeks int, settings Settings) int {
-	r := rirRangeFor(ex, settings)
+	return targetRIRFromRange(ex, week, weeks, rirRangeFor(ex, settings), settings)
+}
+
+func targetRIRFromRange(ex MesoExercise, week, weeks int, r RIRRange, settings Settings) int {
 	tw := trainingWeeks(weeks)
 	if ex.Maintenance || settings.IsMaintenanceMuscle(ex.Muscle) || tw <= 1 {
 		return r.Start
@@ -602,7 +634,7 @@ func HydrateTargets(m *Mesocycle, settings Settings) {
 			if ex.RepEnd < ex.RepStart {
 				ex.RepEnd = ex.RepStart + 3
 			}
-			rir := rirRangeFor(*ex, settings)
+			rir := rirRangeForMesocycle(m, *ex, settings)
 			ex.RIRStart = rir.Start
 			ex.RIREnd = rir.End
 			label, base, _ := InferIntensity(*ex, m.Weeks, m.IntraJumpPercent)
@@ -635,7 +667,7 @@ func HydrateTargets(m *Mesocycle, settings Settings) {
 						tw = roundToIncrement(tw/2, ex.WeightIncrement)
 					}
 				}
-				trir := TargetRIR(*ex, week.Week, m.Weeks, settings)
+				trir := targetRIRFromRange(*ex, week.Week, m.Weeks, rir, settings)
 				setCount := ex.Sets
 				if deload && len(ex.Weeks) > 0 && len(ex.Weeks[0].Sets) > 0 {
 					setCount = len(ex.Weeks[0].Sets)
@@ -777,18 +809,23 @@ type DraftDay struct {
 }
 
 type CreateMesocycleRequest struct {
-	Name                  string     `json:"name"`
-	Goal                  string     `json:"goal"`
-	Units                 string     `json:"units"`
-	Weeks                 int        `json:"weeks"`
-	StartedAt             string     `json:"startedAt,omitempty"`
-	SourceTemplate        string     `json:"sourceTemplate,omitempty"`
-	IntraJumpPercent      *float64   `json:"intraJumpPercent,omitempty"`
-	InterJumpPercent      *float64   `json:"interJumpPercent,omitempty"`
-	DeloadWeightCut       string     `json:"deloadWeightCut,omitempty"`
-	DisableSetProgression *bool      `json:"disableSetProgression,omitempty"`
-	Notes                 string     `json:"notes,omitempty"`
-	Days                  []DraftDay `json:"days"`
+	Name                  string   `json:"name"`
+	Goal                  string   `json:"goal"`
+	Units                 string   `json:"units"`
+	Weeks                 int      `json:"weeks"`
+	StartedAt             string   `json:"startedAt,omitempty"`
+	SourceTemplate        string   `json:"sourceTemplate,omitempty"`
+	IntraJumpPercent      *float64 `json:"intraJumpPercent,omitempty"`
+	InterJumpPercent      *float64 `json:"interJumpPercent,omitempty"`
+	DeloadWeightCut       string   `json:"deloadWeightCut,omitempty"`
+	DisableSetProgression *bool    `json:"disableSetProgression,omitempty"`
+	// CompoundRIR and IsolationRIR optionally override the global RIR ranges
+	// from Settings for the new mesocycle. When nil, the mesocycle follows
+	// Settings.CompoundRIR / Settings.IsolationRIR.
+	CompoundRIR  *RIRRange  `json:"compoundRir,omitempty"`
+	IsolationRIR *RIRRange  `json:"isolationRir,omitempty"`
+	Notes        string     `json:"notes,omitempty"`
+	Days         []DraftDay `json:"days"`
 }
 
 func findExerciseDefinition(id, name string, state State) (Exercise, bool) {
@@ -881,6 +918,8 @@ func CreateMesocycleFromDraft(req CreateMesocycleRequest, state State) Mesocycle
 		InterJumpPercent:      interJump,
 		DeloadWeightCut:       normalizeDeloadWeightCut(deloadWeightCut),
 		DisableSetProgression: disableSetProgression,
+		CompoundRIR:           normalizeMesoRIRRange(req.CompoundRIR),
+		IsolationRIR:          normalizeMesoRIRRange(req.IsolationRIR),
 		Notes:                 req.Notes,
 		CurrentWeek:           1,
 		CurrentDay:            0,
@@ -950,7 +989,7 @@ func CreateMesocycleFromDraft(req CreateMesocycleRequest, state State) Mesocycle
 			if base10RM <= 0 {
 				base10RM = def.Base10RM
 			}
-			rir := rirRangeFor(MesoExercise{IsCompound: def.IsCompound}, state.Settings)
+			rir := rirRangeForMesocycle(&m, MesoExercise{IsCompound: def.IsCompound}, state.Settings)
 			// Derive starting reps from the exercise's intensity tier and the
 			// configured RIR target instead of copying the catalog default, so
 			// the range matches the mesocycle's RIR plan. Explicit draft reps
@@ -1091,6 +1130,8 @@ func NextMesocycle(prev Mesocycle, settings Settings) Mesocycle {
 	next.CurrentWeek = 1
 	next.CurrentDay = 0
 	next.InterJumpPercent = jump
+	next.CompoundRIR = normalizeMesoRIRRange(prev.CompoundRIR)
+	next.IsolationRIR = normalizeMesoRIRRange(prev.IsolationRIR)
 	next.Days = make([]MesoDay, len(prev.Days))
 	for di := range prev.Days {
 		pd := prev.Days[di]

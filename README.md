@@ -24,7 +24,7 @@
 - **Biofeedback** (joint pain, soreness, pump, effort) drives set recommendations.
 - **Automatic intensity and weekly targets** from starting reps: heavy `<10`, moderate `10–19`, light `20+`; later sets drop 1/2/3 reps respectively.
 - **Configurable progression**: per-goal intra-mesocycle weight ramps and inter-mesocycle jumps, per-exercise increments, intensity techniques, and maintenance muscles.
-- **Mesocycles** of 1–12 weeks (default 5) with configurable compound/isolation RIR ranges and per-set rep autoregulation. The final week is a deload (week 1 sets, half week 1 reps, optional weight cut).
+- **Mesocycles** of 1–12 weeks (default 5) with configurable compound/isolation RIR ranges, optional per-mesocycle RIR overrides, and per-set rep autoregulation. The final week is a deload (week 1 sets, half week 1 reps, optional weight cut).
 - **Offline PWA** with local caching and sync, plus per-user isolation for exercises, templates, mesocycles, and settings.
 
 ## Quick start

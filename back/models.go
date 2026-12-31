@@ -79,9 +79,14 @@ type Mesocycle struct {
 	DeloadWeightCut  string  `json:"deloadWeightCut,omitempty"`
 	// DisableSetProgression keeps set counts fixed for the whole mesocycle
 	// while weight and rep progression continue.
-	DisableSetProgression bool      `json:"disableSetProgression,omitempty"`
-	Notes                 string    `json:"notes,omitempty"`
-	Days                  []MesoDay `json:"days"`
+	DisableSetProgression bool `json:"disableSetProgression,omitempty"`
+	// CompoundRIR and IsolationRIR optionally override the global RIR ranges
+	// from Settings for this mesocycle. When nil, the mesocycle follows
+	// Settings.CompoundRIR / Settings.IsolationRIR.
+	CompoundRIR  *RIRRange `json:"compoundRir,omitempty"`
+	IsolationRIR *RIRRange `json:"isolationRir,omitempty"`
+	Notes        string    `json:"notes,omitempty"`
+	Days         []MesoDay `json:"days"`
 }
 
 type MesoDay struct {

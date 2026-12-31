@@ -138,6 +138,8 @@ func normalizeState(s *State) {
 	s.Settings.CompoundRIR = normalizeRIRRange(s.Settings.CompoundRIR)
 	s.Settings.IsolationRIR = normalizeRIRRange(s.Settings.IsolationRIR)
 	for i := range s.Mesocycles {
+		s.Mesocycles[i].CompoundRIR = normalizeMesoRIRRange(s.Mesocycles[i].CompoundRIR)
+		s.Mesocycles[i].IsolationRIR = normalizeMesoRIRRange(s.Mesocycles[i].IsolationRIR)
 		HydrateTargets(&s.Mesocycles[i], s.Settings)
 	}
 }

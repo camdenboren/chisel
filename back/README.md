@@ -84,7 +84,7 @@ The final week of a multi-week mesocycle is a deload (`trainingWeeks = weeks - 1
 
 ### RIR and biofeedback
 
-`TargetRIR` interpolates the configured compound or isolation RIR range from start to end across training weeks. `0` RIR means the final rep was completed without failure; `-1` represents an actual failed rep. Maintenance and deload weeks use the range start.
+`TargetRIR` interpolates the configured compound or isolation RIR range from start to end across training weeks. `0` RIR means the final rep was completed without failure; `-1` represents an actual failed rep. Maintenance and deload weeks use the range start. Mesocycles may carry optional per-tier `compoundRir`/`isolationRir` overrides (set at creation, e.g. from the builder's custom RIR targets); when absent they follow the global settings, and the overrides carry over to the next mesocycle.
 
 `MapBiofeedback` converts feedback into `{pump, effort, soreness, joint}` (clamped 1–4). `CalculateSets` applies the 4-point feedback rules: one or two 4s remove sets (never below 1), no 4s with fewer than two 3s adds up to two sets when there are no 3s and fewer than two 2s.
 

@@ -347,6 +347,84 @@ func TestCreateMesocycleDerivesStartingRepsFromRIR(t *testing.T) {
 	}
 }
 
+func TestCreateMesocycleRIROverrides(t *testing.T) {
+	state := DefaultState()
+	compound := RIRRange{Start: 1, End: -1, Configured: true}
+	isolation := RIRRange{Start: 4, End: 2, Configured: true}
+	m := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name: "Override", Weeks: 5,
+		CompoundRIR:  &compound,
+		IsolationRIR: &isolation,
+		Days: []DraftDay{{Name: "Monday", MuscleGroups: []DraftMuscleGroup{
+			{Muscle: "Chest", ExerciseID: "flat-barbell-bench-press", Sets: 2},
+			{Muscle: "Biceps", ExerciseID: "barbell-curl", Sets: 2},
+		}}},
+	}, state)
+
+	if m.CompoundRIR == nil || *m.CompoundRIR != (RIRRange{Start: 1, End: -1, Configured: true}) {
+		t.Fatalf("compound override = %+v, want 1→-1", m.CompoundRIR)
+	}
+	if m.IsolationRIR == nil || *m.IsolationRIR != (RIRRange{Start: 4, End: 2, Configured: true}) {
+		t.Fatalf("isolation override = %+v, want 4→2", m.IsolationRIR)
+	}
+
+	bench := m.Days[0].Exercises[0]
+	curl := m.Days[0].Exercises[1]
+
+	// Overrides drive the per-exercise RIR targets and the derived rep ranges
+	// instead of the global 3→0 settings: the Heavy bench runs 9-11 at 1→-1
+	// RIR, and the Moderate curl runs 12-14 at 4→2 RIR.
+	if bench.RIRStart != 1 || bench.RIREnd != -1 {
+		t.Fatalf("bench RIR = %d→%d, want 1→-1", bench.RIRStart, bench.RIREnd)
+	}
+	if bench.RepStart != 9 || bench.RepEnd != 11 {
+		t.Fatalf("bench derived reps = %d-%d, want 9-11", bench.RepStart, bench.RepEnd)
+	}
+	if curl.RIRStart != 4 || curl.RIREnd != 2 {
+		t.Fatalf("curl RIR = %d→%d, want 4→2", curl.RIRStart, curl.RIREnd)
+	}
+	if curl.RepStart != 12 || curl.RepEnd != 14 {
+		t.Fatalf("curl derived reps = %d-%d, want 12-14", curl.RepStart, curl.RepEnd)
+	}
+
+	// Hydrated weekly targets follow the overrides: 1→-1 across the four
+	// training weeks, resetting to the start on the deload week.
+	want := []int{1, 1, 0, -1}
+	for i := range 4 {
+		got := m.Days[0].Exercises[0].Weeks[i].Sets[0].TargetRIR
+		if got != want[i] {
+			t.Fatalf("bench week %d target RIR = %d, want %d", i+1, got, want[i])
+		}
+	}
+	if got := m.Days[0].Exercises[0].Weeks[4].Sets[0].TargetRIR; got != 1 {
+		t.Fatalf("bench deload target RIR = %d, want 1", got)
+	}
+
+	// Without overrides the mesocycle follows the global settings.
+	plain := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name: "Plain", Weeks: 5,
+		Days: []DraftDay{{Name: "Monday", MuscleGroups: []DraftMuscleGroup{
+			{Muscle: "Chest", ExerciseID: "flat-barbell-bench-press", Sets: 2},
+		}}},
+	}, state)
+	if plain.CompoundRIR != nil || plain.IsolationRIR != nil {
+		t.Fatalf("plain mesocycle should have no RIR overrides")
+	}
+	bench = plain.Days[0].Exercises[0]
+	if bench.RIRStart != 3 || bench.RIREnd != 0 {
+		t.Fatalf("plain bench RIR = %d→%d, want 3→0 from settings", bench.RIRStart, bench.RIREnd)
+	}
+
+	// The next mesocycle carries the overrides over.
+	next := NextMesocycle(m, state.Settings)
+	if next.CompoundRIR == nil || *next.CompoundRIR != (RIRRange{Start: 1, End: -1, Configured: true}) {
+		t.Fatalf("next compound override = %+v, want carried-over 1→-1", next.CompoundRIR)
+	}
+	if next.IsolationRIR == nil || *next.IsolationRIR != (RIRRange{Start: 4, End: 2, Configured: true}) {
+		t.Fatalf("next isolation override = %+v, want carried-over 4→2", next.IsolationRIR)
+	}
+}
+
 func TestTargetRIRCompoundVsIsolation(t *testing.T) {
 	state := DefaultState()
 	state.Settings.CompoundRIR = RIRRange{Start: 4, End: 1}

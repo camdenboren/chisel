@@ -15,6 +15,7 @@ import type {
   DraftDay,
   DraftMuscleGroup,
   Exercise,
+  RIRRange,
   Settings,
   Template,
 } from "@/util/types";
@@ -67,6 +68,8 @@ export function BuilderView({
   initialStartDate,
   initialDeloadWeightCut,
   initialDisableSetProgression,
+  initialCompoundRir,
+  initialIsolationRir,
   editingMesocycle = false,
   settings,
   library,
@@ -90,6 +93,8 @@ export function BuilderView({
   initialStartDate?: string;
   initialDeloadWeightCut?: string;
   initialDisableSetProgression?: boolean;
+  initialCompoundRir?: RIRRange;
+  initialIsolationRir?: RIRRange;
   editingMesocycle?: boolean;
   settings: Settings;
   library: Exercise[];
@@ -129,6 +134,15 @@ export function BuilderView({
   );
   const [disableSetProgression, setDisableSetProgression] = React.useState(
     initialDisableSetProgression ?? settings.disableSetProgression ?? false,
+  );
+  const [customRir, setCustomRir] = React.useState(
+    !!initialCompoundRir || !!initialIsolationRir,
+  );
+  const [compoundRir, setCompoundRir] = React.useState<RIRRange>(
+    initialCompoundRir || settings.compoundRir,
+  );
+  const [isolationRir, setIsolationRir] = React.useState<RIRRange>(
+    initialIsolationRir || settings.isolationRir,
   );
   const [tplCategory, setTplCategory] = React.useState(initialCategory);
   const [tplSex, setTplSex] = React.useState(initialSex);
@@ -278,6 +292,12 @@ export function BuilderView({
         interJumpPercent: settings.interJumpPercents[goal] ?? 0,
         deloadWeightCut,
         disableSetProgression,
+        ...(customRir
+          ? {
+              compoundRir: { ...compoundRir },
+              isolationRir: { ...isolationRir },
+            }
+          : {}),
         days,
       };
       if (editingMesocycle && onUpdateMesocycle) {
@@ -868,6 +888,76 @@ export function BuilderView({
                 </span>
               </span>
             </label>
+            <div className="space-y-2">
+              <label className="flex cursor-pointer items-start gap-2 rounded-md border p-3 text-sm">
+                <Checkbox
+                  checked={customRir}
+                  onCheckedChange={(v) => setCustomRir(!!v)}
+                  className="mt-0.5"
+                  data-testid="mesocycle-custom-rir"
+                />
+                <span>
+                  <span className="font-medium">Custom RIR targets</span>
+                  <span className="block text-xs text-muted-foreground">
+                    Override the RIR ranges from your settings for this
+                    mesocycle only. Leaving this unchecked follows your global
+                    targets.
+                  </span>
+                </span>
+              </label>
+              {customRir && (
+                <div
+                  className="grid gap-3 rounded-md border p-3 sm:grid-cols-2"
+                  data-testid="mesocycle-custom-rir-inputs"
+                >
+                  {(
+                    [
+                      ["Compounds", compoundRir, setCompoundRir, "compound"],
+                      [
+                        "Isolations",
+                        isolationRir,
+                        setIsolationRir,
+                        "isolation",
+                      ],
+                    ] as const
+                  ).map(([label, range, setRange, key]) => (
+                    <div key={key} className="space-y-2">
+                      <div className="text-xs font-medium">{label}</div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="space-y-1">
+                          <Label className="text-xs">Start RIR</Label>
+                          <NumberInput
+                            min={-1}
+                            max={4}
+                            value={range.start}
+                            onChange={(value) =>
+                              setRange({ ...range, start: value })
+                            }
+                            data-testid={`mesocycle-${key}-rir-start`}
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">End RIR</Label>
+                          <NumberInput
+                            min={-1}
+                            max={4}
+                            value={range.end}
+                            onChange={(value) =>
+                              setRange({ ...range, end: value })
+                            }
+                            data-testid={`mesocycle-${key}-rir-end`}
+                          />
+                        </div>
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {range.start} RIR →{" "}
+                        {range.end < 0 ? "Failure" : `${range.end} RIR`}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
           </div>
           <DialogFooter>

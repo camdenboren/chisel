@@ -140,6 +140,9 @@ export interface Mesocycle {
   deloadWeightCut?: string;
   /** When true, set counts stay fixed for the whole mesocycle. */
   disableSetProgression?: boolean;
+  /** Per-mesocycle RIR overrides; when absent, follow the global settings. */
+  compoundRir?: RIRRange;
+  isolationRir?: RIRRange;
   notes?: string;
   days: MesoDay[];
 }
@@ -218,6 +221,9 @@ export interface CreateMesocycleRequest {
   interJumpPercent?: number;
   deloadWeightCut?: string;
   disableSetProgression?: boolean;
+  /** Optional per-mesocycle RIR overrides (nil follows the global settings). */
+  compoundRir?: RIRRange;
+  isolationRir?: RIRRange;
   notes?: string;
   days: DraftDay[];
 }
