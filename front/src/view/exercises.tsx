@@ -165,8 +165,8 @@ export function ExercisesView({
   const allExercises = React.useMemo(() => {
     const seen = new Set<string>();
     return [
-      ...builtinExercises.map((ex) => ({ ex, builtIn: true })),
       ...customExercises.map((ex) => ({ ex, builtIn: false })),
+      ...builtinExercises.map((ex) => ({ ex, builtIn: true })),
     ].filter(({ ex }) => {
       if (seen.has(ex.id)) return false;
       seen.add(ex.id);

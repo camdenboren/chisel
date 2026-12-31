@@ -46,38 +46,6 @@ export function PlanView({
           Build a meso from scratch
         </Button>
       </div>
-      <div
-        id="featured-templates"
-        className="space-y-3 rounded-xl border bg-card p-4"
-      >
-        <div>
-          <h2 className="text-lg font-semibold">Featured templates</h2>
-          <p className="text-sm text-muted-foreground">
-            Start from a balanced split or emphasis template
-          </p>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {picks.map((tpl) => (
-            <button
-              key={tpl.id}
-              type="button"
-              className="space-y-1 rounded-lg p-2 text-left transition-colors hover:bg-accent"
-              onClick={() => setDetail(tpl)}
-            >
-              <div className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                {tpl.category}
-              </div>
-              <div className="flex items-center gap-2 font-medium">
-                <Sparkles className="size-3.5 text-primary" /> {tpl.name}
-              </div>
-              <div className="flex gap-1.5 pt-1">
-                <Badge variant="muted">{tpl.daysPerWeek}/WEEK</Badge>
-                <Badge variant="muted">{tpl.sex.toUpperCase()}</Badge>
-              </div>
-            </button>
-          ))}
-        </div>
-      </div>
       <div className="space-y-3 rounded-xl border bg-card p-4">
         <h2 className="text-lg font-semibold">Saved templates</h2>
         {savedTemplates.length === 0 ? (
@@ -110,6 +78,38 @@ export function PlanView({
             ))}
           </div>
         )}
+      </div>
+      <div
+        id="featured-templates"
+        className="space-y-3 rounded-xl border bg-card p-4"
+      >
+        <div>
+          <h2 className="text-lg font-semibold">Featured templates</h2>
+          <p className="text-sm text-muted-foreground">
+            Start from a balanced split or emphasis template
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {picks.map((tpl) => (
+            <button
+              key={tpl.id}
+              type="button"
+              className="space-y-1 rounded-lg p-2 text-left transition-colors hover:bg-accent"
+              onClick={() => setDetail(tpl)}
+            >
+              <div className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                {tpl.category}
+              </div>
+              <div className="flex items-center gap-2 font-medium">
+                <Sparkles className="size-3.5 text-primary" /> {tpl.name}
+              </div>
+              <div className="flex gap-1.5 pt-1">
+                <Badge variant="muted">{tpl.daysPerWeek}/WEEK</Badge>
+                <Badge variant="muted">{tpl.sex.toUpperCase()}</Badge>
+              </div>
+            </button>
+          ))}
+        </div>
       </div>
       <TemplateDetailDialog
         template={detail}

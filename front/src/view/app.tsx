@@ -710,6 +710,10 @@ export default function App() {
   function deleteCustomExercise(id: string): Promise<void> {
     const current = stateRef.current;
     if (!current) return Promise.resolve();
+    const ex = current.customExercises.find((e) => e.id === id);
+    if (!confirm(`Delete exercise "${ex?.name ?? id}"?`)) {
+      return Promise.resolve();
+    }
     commitState(
       {
         ...current,

@@ -109,8 +109,8 @@ export function TemplatesView({
   const [detail, setDetail] = React.useState<Template | null>(null);
   const allTemplates = React.useMemo(
     () => [
-      ...builtinTemplates.map((tpl) => ({ tpl, builtIn: true })),
       ...savedTemplates.map((tpl) => ({ tpl, builtIn: false })),
+      ...builtinTemplates.map((tpl) => ({ tpl, builtIn: true })),
     ],
     [builtinTemplates, savedTemplates],
   );
