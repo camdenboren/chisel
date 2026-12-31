@@ -3,7 +3,7 @@
 
 import * as React from "react";
 import { Sparkles } from "lucide-react";
-import type { Template } from "@/util/types";
+import type { Exercise, Template } from "@/util/types";
 import { Button } from "@/comp/ui/button";
 import { Badge } from "@/comp/ui/badge";
 import { TemplateDetailDialog } from "@/comp/template-detail-dialog";
@@ -11,12 +11,14 @@ import { TemplateDetailDialog } from "@/comp/template-detail-dialog";
 export function PlanView({
   builtinTemplates,
   savedTemplates,
+  library,
   onUseTemplate,
   onFindTemplate,
   onBuildScratch,
 }: {
   builtinTemplates: Template[];
   savedTemplates: Template[];
+  library: Exercise[];
   onUseTemplate: (tpl: Template) => void;
   onFindTemplate: () => void;
   onBuildScratch: () => void;
@@ -111,6 +113,7 @@ export function PlanView({
       </div>
       <TemplateDetailDialog
         template={detail}
+        exercises={library}
         open={!!detail}
         onOpenChange={(v) => !v && setDetail(null)}
         onUse={onUseTemplate}

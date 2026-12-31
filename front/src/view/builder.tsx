@@ -515,7 +515,7 @@ export function BuilderView({
                       >
                         <Dumbbell className="size-3.5 shrink-0 text-muted-foreground" />
                         <span className="truncate">
-                          {group.exerciseName || def?.name}
+                          {def?.name || group.exerciseName}
                         </span>
                       </button>
                       <Button

@@ -135,6 +135,9 @@ export function ExercisesView({
   const [muscle, setMuscle] = React.useState("All");
   const [equipment, setEquipment] = React.useState("All");
   const [type, setType] = React.useState<"all" | "builtin" | "saved">("all");
+  const [movement, setMovement] = React.useState<
+    "all" | "compound" | "isolation"
+  >("all");
   const [detail, setDetail] = React.useState<Exercise | null>(null);
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<Exercise | null>(null);
@@ -176,6 +179,8 @@ export function ExercisesView({
     if (equipment !== "All" && ex.equipment !== equipment) return false;
     if (type === "builtin" && !builtIn) return false;
     if (type === "saved" && builtIn) return false;
+    if (movement === "compound" && !ex.isCompound) return false;
+    if (movement === "isolation" && ex.isCompound) return false;
     return true;
   });
 
@@ -183,6 +188,7 @@ export function ExercisesView({
     setMuscle("All");
     setEquipment("All");
     setType("all");
+    setMovement("all");
   }
 
   function openNew() {
@@ -330,6 +336,24 @@ export function ExercisesView({
                 active={type === value}
                 onClick={() => setType(value)}
                 testId={`filter-exercise-type-${value}`}
+              >
+                {label}
+              </FilterChip>
+            ))}
+          </FilterGroup>
+          <FilterGroup label="Movement">
+            {(
+              [
+                ["all", "ALL"],
+                ["compound", "COMPOUND"],
+                ["isolation", "ISOLATION"],
+              ] as const
+            ).map(([value, label]) => (
+              <FilterChip
+                key={value}
+                active={movement === value}
+                onClick={() => setMovement(value)}
+                testId={`filter-movement-${value}`}
               >
                 {label}
               </FilterChip>

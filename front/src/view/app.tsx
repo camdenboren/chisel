@@ -856,6 +856,7 @@ export default function App() {
       <TemplatesView
         builtinTemplates={builtinTemplates}
         savedTemplates={state.templates}
+        library={library}
         onUseTemplate={useTemplate}
         onCreate={() => openTemplateBuilder()}
         onEdit={(tpl) => openTemplateBuilder(tpl)}
@@ -890,6 +891,7 @@ export default function App() {
       <PlanView
         builtinTemplates={builtinTemplates}
         savedTemplates={state.templates}
+        library={library}
         onUseTemplate={useTemplate}
         onFindTemplate={() => navigate("templates")}
         onBuildScratch={buildScratch}

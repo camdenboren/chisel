@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import * as React from "react";
-import type { Template } from "@/util/types";
+import type { Exercise, Template } from "@/util/types";
 import { Badge } from "@/comp/ui/badge";
 import { Button } from "@/comp/ui/button";
 import {
@@ -17,12 +17,14 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/comp/ui/tabs";
 
 export function TemplateDetailDialog({
   template,
+  exercises,
   open,
   onOpenChange,
   onUse,
   actionLabel = "Use template",
 }: {
   template: Template | null;
+  exercises?: Exercise[];
   open: boolean;
   onOpenChange: (v: boolean) => void;
   onUse?: (tpl: Template) => void;
@@ -59,23 +61,29 @@ export function TemplateDetailDialog({
           {template.workouts.map((w, i) => (
             <TabsContent key={w.id || i} value={String(i)}>
               <div className="divide-y rounded-lg border">
-                {(w.muscleGroups || []).map((g, gi) => (
-                  <div
-                    key={g.id || gi}
-                    className="flex items-center justify-between gap-3 p-3"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium">{g.muscle}</span>
-                      {g.secondary && <Badge variant="muted">secondary</Badge>}
+                {(w.muscleGroups || []).map((g, gi) => {
+                  const def = exercises?.find((e) => e.id === g.exerciseId);
+                  return (
+                    <div
+                      key={g.id || gi}
+                      className="flex items-center justify-between gap-3 p-3"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium">{g.muscle}</span>
+                        {g.secondary && (
+                          <Badge variant="muted">secondary</Badge>
+                        )}
+                      </div>
+                      <span className="text-sm text-muted-foreground">
+                        {def?.name ||
+                          g.exerciseName ||
+                          g.exerciseId?.replace(/-/g, " ") ||
+                          "Choose an exercise"}{" "}
+                        · {g.sets} sets
+                      </span>
                     </div>
-                    <span className="text-sm text-muted-foreground">
-                      {g.exerciseName ||
-                        g.exerciseId?.replace(/-/g, " ") ||
-                        "Choose an exercise"}{" "}
-                      · {g.sets} sets
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </TabsContent>
           ))}

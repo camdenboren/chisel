@@ -25,7 +25,7 @@ export function templateToDraftDays(
         muscle: g.muscle,
         secondary: g.secondary,
         exerciseId: g.exerciseId || def?.id,
-        exerciseName: g.exerciseName || def?.name,
+        exerciseName: def?.name || g.exerciseName,
         sets: g.sets || 2,
         repStart: g.repStart || def?.repStart || 12,
         repEnd: g.repEnd || def?.repEnd || 15,

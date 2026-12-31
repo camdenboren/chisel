@@ -3,7 +3,7 @@
 
 import * as React from "react";
 import { Plus, MoreVertical, Trash2, Pencil, Copy } from "lucide-react";
-import type { Template } from "@/util/types";
+import type { Exercise, Template } from "@/util/types";
 import { Button } from "@/comp/ui/button";
 import { Badge } from "@/comp/ui/badge";
 import {
@@ -87,6 +87,7 @@ function TemplateCard({
 export function TemplatesView({
   builtinTemplates,
   savedTemplates,
+  library,
   onUseTemplate,
   onCreate,
   onEdit,
@@ -95,6 +96,7 @@ export function TemplatesView({
 }: {
   builtinTemplates: Template[];
   savedTemplates: Template[];
+  library: Exercise[];
   onUseTemplate: (tpl: Template) => void;
   onCreate: () => void;
   onEdit: (tpl: Template) => void;
@@ -232,6 +234,7 @@ export function TemplatesView({
       </div>
       <TemplateDetailDialog
         template={detail}
+        exercises={library}
         open={!!detail}
         onOpenChange={(v) => !v && setDetail(null)}
         onUse={onUseTemplate}
