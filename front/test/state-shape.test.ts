@@ -173,7 +173,7 @@ const sample = {
     displayName: "Test User",
     mesocycleWeeks: 5,
     deloadWeightCut: "none",
-    addRepMaxJumpPercents: { heavy: 5, moderate: 2.5, light: 2.5 },
+    addRepMaxJumpPercents: { heavy: 5, moderate: 5, light: 5 },
     compoundRir: { start: 3, end: 0, configured: true },
     isolationRir: { start: 3, end: 0, configured: true },
   },

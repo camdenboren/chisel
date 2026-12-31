@@ -175,8 +175,8 @@
     "deloadWeightCut": "none",
     "addRepMaxJumpPercents": {
       "heavy": 5,
-      "moderate": 2.5,
-      "light": 2.5
+      "moderate": 5,
+      "light": 5
     },
     "compoundRir": {
       "start": 3,

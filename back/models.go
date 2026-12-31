@@ -200,7 +200,7 @@ func DefaultSettings() Settings {
 // DefaultAddRepMaxJumpPercents returns the default week-over-week target
 // weight-jump cutoff per intensity level that gates planned rep increases.
 func DefaultAddRepMaxJumpPercents() map[string]float64 {
-	return map[string]float64{"heavy": 5, "moderate": 2.5, "light": 2.5}
+	return map[string]float64{"heavy": 5, "moderate": 5, "light": 5}
 }
 
 func DefaultState() State {

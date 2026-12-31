@@ -24,8 +24,8 @@ export const SCHEMA_VERSION = 1;
 // planned rep increases.
 export const DEFAULT_ADD_REP_MAX_JUMP_PERCENTS: Record<string, number> = {
   heavy: 5,
-  moderate: 2.5,
-  light: 2.5,
+  moderate: 5,
+  light: 5,
 };
 
 export const DEFAULT_SETTINGS: Settings = {
