@@ -10,6 +10,7 @@ import {
   PlusCircle,
   Settings as SettingsIcon,
   Menu,
+  PanelLeft,
 } from "lucide-react";
 import type {
   CreateMesocycleRequest,
@@ -112,6 +113,7 @@ type CatalogShape = {
 const CACHE_KEY = "chisel-cache";
 const CATALOG_KEY = "chisel-catalog";
 const CONFLICT_KEY = "chisel-conflict";
+const SIDEBAR_KEY = "chisel-sidebar-collapsed";
 
 function applyTheme(theme: string) {
   if (theme === "light") document.documentElement.classList.remove("dark");
@@ -169,6 +171,13 @@ export default function App() {
   const [builder, setBuilder] = React.useState<BuilderState | null>(null);
   const [summaryMesoId, setSummaryMesoId] = React.useState<string | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = React.useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = React.useState(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
   const [toast, setToast] = React.useState("");
   const [syncStatus, setSyncStatus] = React.useState<SyncStatus>("synced");
 
@@ -447,6 +456,18 @@ export default function App() {
     setView(v);
     setBuilder(null);
     setMobileNavOpen(false);
+  }
+
+  function toggleSidebar() {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_KEY, next ? "1" : "0");
+      } catch {
+        // Storage can be unavailable in private mode; the preference is best-effort.
+      }
+      return next;
+    });
   }
 
   function logout() {
@@ -754,9 +775,15 @@ export default function App() {
         : syncStatus === "offline"
           ? "Offline"
           : "Synced";
+  const syncDotClass =
+    syncStatus === "synced"
+      ? "bg-emerald-500"
+      : syncStatus === "syncing"
+        ? "animate-pulse bg-sky-400"
+        : "bg-amber-400";
 
-  const navContent = (
-    <nav className="flex flex-col gap-0.5">
+  const renderNav = (collapsed: boolean) => (
+    <nav className="flex w-full flex-col gap-0.5">
       {NAV.map((item) => {
         const Icon = item.icon;
         const active = view === item.id;
@@ -766,17 +793,36 @@ export default function App() {
             type="button"
             onClick={() => navigate(item.id)}
             data-testid={`nav-${item.id}`}
-            className={`flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors ${
+            title={collapsed ? item.label : undefined}
+            aria-label={collapsed ? item.label : undefined}
+            className={`flex items-center rounded-lg text-left text-sm font-medium transition-colors ${
+              collapsed ? "justify-center px-0 py-2" : "gap-3 px-3 py-2"
+            } ${
               active
                 ? "bg-accent text-accent-foreground"
                 : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
             }`}
           >
-            <Icon className="size-4" /> {item.label}
+            <Icon className="size-4" />
+            {!collapsed && item.label}
           </button>
         );
       })}
     </nav>
+  );
+
+  const githubLink = (
+    <a
+      href="https://github.com/camdenboren/chisel"
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="GitHub repository"
+      title={sidebarCollapsed ? "GitHub repository" : undefined}
+      className="justify-self-center text-muted-foreground transition-colors hover:text-foreground"
+      data-testid="github-link"
+    >
+      <GitHubIcon className="size-3.5" />
+    </a>
   );
 
   let content: React.ReactNode;
@@ -930,44 +976,77 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r bg-sidebar p-4 md:flex">
-        <div className="mb-6 px-2">
+      <aside
+        className={`fixed inset-y-0 left-0 hidden flex-col border-r bg-sidebar transition-[width] md:flex ${
+          sidebarCollapsed ? "w-16 px-2 py-4" : "w-60 p-4"
+        }`}
+      >
+        <div
+          className={`mb-6 ${
+            sidebarCollapsed
+              ? "flex flex-col items-center gap-1"
+              : "flex items-center justify-between gap-2 px-2"
+          }`}
+        >
           <div className="flex items-center gap-2 text-lg font-bold">
-            <Logo className="size-6" /> chisel
+            <Logo className="size-6" />
+            {!sidebarCollapsed && " chisel"}
           </div>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={toggleSidebar}
+            aria-label="Toggle Sidebar"
+            title="Toggle Sidebar"
+            data-testid="sidebar-toggle"
+          >
+            <PanelLeft className="size-4" />
+          </Button>
         </div>
-        {navContent}
-        <div className="mt-auto flex justify-center px-2 pt-2 text-xs text-muted-foreground">
-          <div className="grid w-fit grid-cols-[auto_auto] items-center gap-x-4 gap-y-1 rounded-lg border bg-muted/20 px-3 py-2">
-            <a
-              href="https://github.com/camdenboren/chisel"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="GitHub repository"
-              title="GitHub repository"
-              className="justify-self-center text-muted-foreground transition-colors hover:text-foreground"
-              data-testid="github-link"
-            >
-              <GitHubIcon className="size-3.5" />
-            </a>
-            <Badge variant="outline" className="justify-self-center">
-              v0.1.0
-            </Badge>
-            <div className="max-w-28 truncate justify-self-start">
-              {displayName}
-            </div>
-            <Badge
-              variant={syncStatus === "synced" ? "secondary" : "outline"}
-              className="justify-self-center"
+        {renderNav(sidebarCollapsed)}
+        {sidebarCollapsed && (
+          <div className="mt-auto flex flex-col items-center gap-4 pt-2">
+            {githubLink}
+            <span
+              role="img"
+              aria-label={syncLabel}
+              title={syncLabel}
               data-testid="sync-status"
-            >
-              {syncLabel}
-            </Badge>
+              className={`size-2 rounded-full ${syncDotClass}`}
+            />
           </div>
-        </div>
+        )}
+        {!sidebarCollapsed && (
+          <div className="mt-auto flex justify-center px-2 pt-2 text-xs text-muted-foreground">
+            <div className="grid w-fit grid-cols-[auto_auto] items-center gap-x-4 gap-y-1 rounded-lg border bg-muted/20 px-3 py-2">
+              {githubLink}
+              <Badge variant="outline" className="justify-self-center">
+                v0.1.0
+              </Badge>
+              <div className="max-w-28 truncate justify-self-start">
+                {displayName}
+              </div>
+              <Badge
+                variant={syncStatus === "synced" ? "secondary" : "outline"}
+                className="justify-self-center"
+                data-testid="sync-status"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`size-1.5 rounded-full ${syncDotClass}`}
+                />
+                {syncLabel}
+              </Badge>
+            </div>
+          </div>
+        )}
       </aside>
 
-      <div className="md:pl-60">
+      <div
+        className={`transition-[padding] ${
+          sidebarCollapsed ? "md:pl-16" : "md:pl-60"
+        }`}
+      >
         <header className="sticky top-0 z-30 flex items-center justify-between border-b bg-background/90 pt-[calc(0.75rem_+_env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-3 pl-[max(1rem,env(safe-area-inset-left))] backdrop-blur-sm md:hidden">
           <div className="flex items-center gap-2 font-semibold">
             <Logo className="size-6" /> chisel
@@ -1000,7 +1079,7 @@ export default function App() {
           <DialogHeader>
             <DialogTitle>Menu</DialogTitle>
           </DialogHeader>
-          {navContent}
+          {renderNav(false)}
         </DialogContent>
       </Dialog>
 
