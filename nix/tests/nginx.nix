@@ -34,6 +34,18 @@ pkgs.testers.runNixOSTest {
       "${pkgs.curl}/bin/curl --fail --silent http://localhost/api/app/health"
     )
 
+    # On a fresh install (no superuser yet) the first-run installer link
+    # should point at the configured public vhost (plain HTTP here, since the
+    # vhost has no ACME/forceSSL), not the listen address. The link is
+    # printed from a goroutine after the listener binds, so retry.
+    machine.wait_until_succeeds(
+      "journalctl -u chisel.service -o cat | grep -q pbinstall"
+    )
+    installer = machine.succeed(
+      "journalctl -u chisel.service -o cat | grep pbinstall"
+    )
+    assert "http://localhost/_/#/pbinstall/" in installer, installer
+
     # Standard app registration and login through nginx.
     machine.succeed(
       "${pkgs.curl}/bin/curl --fail --silent --show-error "

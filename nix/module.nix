@@ -26,6 +26,10 @@ let
       "[${cfg.host}]"
     else
       cfg.host;
+  # The vhost serves TLS when the user opts into ACME or forceSSL; otherwise
+  # the public URL is plain HTTP.
+  publicScheme =
+    if cfg.nginx.virtualHost.forceSSL || cfg.nginx.virtualHost.enableACME then "https" else "http";
 in
 {
   options.services.chisel = {
@@ -152,6 +156,9 @@ in
         ExecStart = "${cfg.package}/bin/chisel serve --http=${cfg.host}:${toString cfg.port} --dir=${dataDir}";
         Environment = lib.mkIf cfg.nginx.enable [
           "CHISEL_TRUSTED_PROXY_HEADERS=X-Real-IP,X-Forwarded-For"
+          # Point PocketBase's first-run superuser installer link at the
+          # public vhost instead of the loopback listen address.
+          "CHISEL_PUBLIC_URL=${publicScheme}://${cfg.domain}"
         ];
         User = cfg.user;
         Group = cfg.group;

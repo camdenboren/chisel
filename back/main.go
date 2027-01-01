@@ -189,6 +189,33 @@ func configureTrustedProxy(app core.App) error {
 	return app.Save(settings)
 }
 
+// configurePublicInstallerURL overrides the origin of PocketBase's first-run
+// superuser installer link (printed after a successful TCP bind when no
+// superuser exists yet). By default PocketBase derives it from the listen
+// address, which is loopback in most deployments; behind a reverse proxy the
+// operator should set CHISEL_PUBLIC_URL (e.g. https://chisel.example.com) so
+// the printed link is actually reachable from a browser.
+func configurePublicInstallerURL(app *pocketbase.PocketBase) {
+	publicURL := strings.TrimRight(strings.TrimSpace(os.Getenv("CHISEL_PUBLIC_URL")), "/")
+	if publicURL == "" {
+		return
+	}
+	app.OnServe().Bind(&hook.Handler[*core.ServeEvent]{
+		Func: func(se *core.ServeEvent) error {
+			se.InstallerFunc = func(app core.App, systemSuperuser *core.Record, _ string) error {
+				token, err := systemSuperuser.NewStaticAuthToken(30 * time.Minute)
+				if err != nil {
+					return err
+				}
+				url := publicURL + "/_/#/pbinstall/" + token
+				slog.Info("launch the URL below in the browser to create your first superuser account", "url", url)
+				return nil
+			}
+			return se.Next()
+		},
+	})
+}
+
 func main() {
 	configureLogging()
 
@@ -232,6 +259,7 @@ func main() {
 		os.Args = append(os.Args, "serve", "--http=0.0.0.0:8090")
 	}
 	configureDefaultOrigins()
+	configurePublicInstallerURL(app)
 	slog.Info("starting chisel", "dataDir", app.DataDir())
 	if err := app.Start(); err != nil {
 		slog.Error("chisel exited", "error", err)

@@ -128,6 +128,8 @@ Security defaults: same-origin CORS (pass `--origins` for a separate frontend or
 
 Chisel writes startup, auth, and API request logs to stderr (captured by journald under systemd). Set `CHISEL_LOG_LEVEL=debug`, `warn`, or `error` to adjust verbosity. Headers, query strings, request bodies, tokens, and passwords are not logged.
 
+On a fresh install, chisel prints a link to create the first PocketBase superuser on each startup until one exists. By default the link is derived from the listen address; set `CHISEL_PUBLIC_URL` (e.g. `https://chisel.example.com`) to make it point at the public URL instead — the NixOS module sets this automatically when `nginx.enable` is set, using `https` when the vhost enables ACME or `forceSSL`.
+
 All state lives in `--dir`. Create a PocketBase admin for `/_/` with:
 
 ```bash
@@ -171,7 +173,7 @@ services.chisel = {
 };
 ```
 
-The module runs as the `chisel` user and stores data in `/var/lib/chisel`. It also
+The module runs as the `chisel` user and stores data in `/var/lib/chisel`. With `nginx.enable`, it also sets `CHISEL_PUBLIC_URL` to the vhost (https when the vhost enables ACME or `forceSSL`) so the first-run superuser setup link points at the vhost rather than the loopback listen address. It also
 puts a `chisel` CLI wrapper on `PATH` that defaults `--dir` to `/var/lib/chisel`,
 so you can create a PocketBase admin for `/_/` with:
 
