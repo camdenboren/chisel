@@ -896,7 +896,7 @@ export function WorkoutView({
               null;
           return (
             <div key={ex.id} className="space-y-3" data-testid="exercise-card">
-              <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge variant="outline" className="uppercase">
@@ -934,10 +934,12 @@ export function WorkoutView({
                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     <span className="uppercase">{ex.equipment}</span>
                     <span>·</span>
-                    <span>{ex.intensityLabel || "Auto"}</span>
+                    <span className="uppercase">
+                      {ex.intensityLabel || "Auto"}
+                    </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1">
                   {feedbackMode !== "none" && (
                     <Button
                       variant="ghost"

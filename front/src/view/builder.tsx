@@ -912,9 +912,8 @@ export function BuilderView({
                   <span className="font-medium">Custom RIR targets</span>
                   <span className="block text-xs text-muted-foreground">
                     Override the RIR ranges from your settings for this
-                    mesocycle only. Unchecking keeps the RIR targets this
-                    mesocycle already runs with; your settings keep applying to
-                    new mesocycles.
+                    mesocycle. Unchecking keeps the RIR targets this mesocycle
+                    already runs with.
                   </span>
                 </span>
               </label>

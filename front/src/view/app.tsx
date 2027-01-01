@@ -880,14 +880,17 @@ export default function App() {
         onUpdate={updateMesocycle}
       />
     ) : (
-      <div className="rounded-xl border border-dashed p-10 text-center">
-        <h1 className="mb-2 text-xl font-semibold">No active mesocycle</h1>
-        <p className="mb-4 text-sm text-muted-foreground">
-          Plan a mesocycle or pick a template to start training.
-        </p>
-        <Button onClick={() => navigate("plan")}>
-          <PlusCircle className="size-4" /> Plan a new mesocycle
-        </Button>
+      <div className="space-y-5">
+        <h1 className="text-2xl font-bold sm:text-3xl">Workout</h1>
+        <div className="rounded-xl border border-dashed p-10 text-center">
+          <h2 className="mb-2 text-xl font-semibold">No active mesocycle</h2>
+          <p className="mb-4 text-sm text-muted-foreground">
+            Plan a mesocycle or pick a template to start training.
+          </p>
+          <Button onClick={() => navigate("plan")}>
+            <PlusCircle className="size-4" /> Plan a new mesocycle
+          </Button>
+        </div>
       </div>
     );
   } else if (view === "mesocycles") {
