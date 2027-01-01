@@ -65,7 +65,7 @@ jobs:
           cat /tmp/chisel-server.log
           exit 1
 
-      - uses: cypress-io/github-action@v7.4.11
+      - uses: cypress-io/github-action@v7.4.12
         with:
           working-directory: front
           install: false
