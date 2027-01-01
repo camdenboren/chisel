@@ -77,13 +77,11 @@
       "disableSetProgression": false,
       "compoundRir": {
         "start": 4,
-        "end": 1,
-        "configured": true
+        "end": 1
       },
       "isolationRir": {
         "start": 2,
-        "end": 0,
-        "configured": true
+        "end": 0
       },
       "customRir": true,
       "maintenanceMuscles": [],
@@ -203,13 +201,11 @@
     },
     "compoundRir": {
       "start": 3,
-      "end": 0,
-      "configured": true
+      "end": 0
     },
     "isolationRir": {
       "start": 3,
-      "end": 0,
-      "configured": true
+      "end": 0
     }
   }
 }

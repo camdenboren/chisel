@@ -84,7 +84,7 @@ The final week of a multi-week mesocycle is a deload (`trainingWeeks = weeks - 1
 
 ### RIR and biofeedback
 
-`TargetRIR` interpolates the configured compound or isolation RIR range from start to end across training weeks. `0` RIR means the final rep was completed without failure; `-1` represents an actual failed rep. Maintenance and deload weeks use the range start. Mesocycles may carry optional per-tier `compoundRir`/`isolationRir` overrides (set at creation, e.g. from the builder's custom RIR targets); when absent they follow the global settings, and the overrides carry over to the next mesocycle.
+`TargetRIR` interpolates the compound or isolation RIR range from start to end across training weeks. `0` RIR means the final rep was completed without failure; `-1` represents an actual failed rep. Maintenance and deload weeks use the range start. Each mesocycle snapshots its `compoundRir`/`isolationRir`, maintenance muscles, and rep-progression jump cutoffs at creation (with optional per-tier RIR overrides from the builder's custom RIR targets); later Settings edits only affect new mesocycles, and RIR overrides carry over to the next mesocycle.
 
 `MapBiofeedback` converts feedback into `{pump, effort, soreness, joint}` (clamped 1–4). `CalculateSets` applies the 4-point feedback rules: one or two 4s remove sets (never below 1), no 4s with fewer than two 3s adds up to two sets when there are no 3s and fewer than two 2s.
 
@@ -99,7 +99,7 @@ The final week of a multi-week mesocycle is a deload (`trainingWeeks = weeks - 1
   - **Light** (`repEnd >= 20`): if the weight increases and the range is crossing into Light (`repStart < 20`), re-estimate reps downward with Epley; once already Light, weight increases keep reps unchanged (e.g. 23 stays 23), while a rounded-away increase forces one weight increment and re-estimates reps downward instead of adding a rep.
 - **Assisted** exercises mirror the tiers: Heavy reduces `base10RM` by `max(2.5, pct × base10RM)` (floored at one increment) with reps unchanged; Moderate/Light reduce `base10RM` by the percentage when the cut survives increment rounding, otherwise add 1 rep at the same assistance.
 
-The new mesocycle is then hydrated with its intra-mesocycle ramp percentage and current settings.
+The new mesocycle is then hydrated with its intra-mesocycle ramp percentage, carried-over RIR ranges, and fresh snapshots of the current settings.
 
 ## Build and test
 

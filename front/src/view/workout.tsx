@@ -855,13 +855,9 @@ export function WorkoutView({
           {doneSets}/{totalSets} sets logged · {progress}%
         </span>
         {day.label && <Badge variant="outline">{day.label}</Badge>}
-        {(meso.maintenanceMuscles ?? settings.maintenanceMuscles).length >
-          0 && (
+        {meso.maintenanceMuscles.length > 0 && (
           <Badge variant="muted">
-            Maintenance:{" "}
-            {(meso.maintenanceMuscles ?? settings.maintenanceMuscles).join(
-              ", ",
-            )}
+            Maintenance: {meso.maintenanceMuscles.join(", ")}
           </Badge>
         )}
       </div>
@@ -1193,8 +1189,7 @@ export function WorkoutView({
                     </>
                   )}
                   {!isDeloadWeek &&
-                    (week.feedback.pump > 0 ||
-                      (week.feedback.effort || 0) > 0) && (
+                    (week.feedback.pump > 0 || week.feedback.effort > 0) && (
                       <>
                         <span className="ml-1 font-medium text-foreground/80">
                           Current:

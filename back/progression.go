@@ -384,26 +384,20 @@ func perSetReps(firstSetReps, setIndex, drop int) int {
 	return max(1, firstSetReps-setIndex*drop)
 }
 
-// mesoSettings overlays a mesocycle's frozen settings snapshots (maintenance
-// muscles, rep-progression jump cutoffs) onto the global settings. Existing
-// mesocycles keep the values they were created with, so edits to Settings
-// only apply to mesocycles created after the change.
+// mesoSettings overlays a mesocycle's snapshotted settings onto the global
+// settings. Mesocycles keep the values they were created with, so edits to
+// Settings only apply to mesocycles created after the change.
 func mesoSettings(m *Mesocycle, base Settings) Settings {
 	out := base
 	if m == nil {
 		return out
 	}
-	if m.MaintenanceMuscles != nil {
-		out.MaintenanceMuscles = m.MaintenanceMuscles
-	}
-	if m.AddRepMaxJumpPercents != nil {
-		out.AddRepMaxJumpPercents = m.AddRepMaxJumpPercents
-	}
+	out.MaintenanceMuscles = m.MaintenanceMuscles
+	out.AddRepMaxJumpPercents = m.AddRepMaxJumpPercents
 	return out
 }
 
-// rirRangesDiffer reports whether two RIR ranges diverge. Both sides are
-// normalized (Configured is always true), so only start/end matter.
+// rirRangesDiffer reports whether two RIR ranges diverge.
 func rirRangesDiffer(a, b RIRRange) bool {
 	return a.Start != b.Start || a.End != b.End
 }
@@ -485,33 +479,13 @@ func rirRangeFor(ex MesoExercise, settings Settings) RIRRange {
 	return settings.IsolationRIR
 }
 
-// rirRangeForMesocycle resolves the RIR range for an exercise, honoring the
-// mesocycle's snapshotted ranges and falling back to the global settings
-// only for legacy mesocycles that predate the snapshot.
-func rirRangeForMesocycle(m *Mesocycle, ex MesoExercise, settings Settings) RIRRange {
-	if m != nil {
-		if ex.IsCompound && m.CompoundRIR != nil {
-			return *m.CompoundRIR
-		}
-		if !ex.IsCompound && m.IsolationRIR != nil {
-			return *m.IsolationRIR
-		}
+// rirRangeForMesocycle returns the mesocycle's snapshotted RIR range for the
+// exercise's intensity tier.
+func rirRangeForMesocycle(m *Mesocycle, ex MesoExercise) RIRRange {
+	if ex.IsCompound {
+		return m.CompoundRIR
 	}
-	return rirRangeFor(ex, settings)
-}
-
-// normalizeMesoRIRRange clamps a mesocycle RIR override in place, keeping
-// explicit zero values (unlike normalizeRIRRange, which treats an unset
-// zero range as "use defaults").
-func normalizeMesoRIRRange(r *RIRRange) *RIRRange {
-	if r == nil {
-		return nil
-	}
-	return &RIRRange{
-		Start:      clamp(r.Start, -1, 4),
-		End:        clamp(r.End, -1, 4),
-		Configured: true,
-	}
+	return m.IsolationRIR
 }
 
 // TargetRIR progresses from the configured start RIR to end RIR.
@@ -649,30 +623,7 @@ func HydrateTargets(m *Mesocycle, settings Settings) {
 	if m.CurrentWeek > m.Weeks {
 		m.CurrentWeek = m.Weeks
 	}
-	// Freeze the settings-derived values this mesocycle runs with. Legacy
-	// mesocycles without snapshots adopt the current settings once, here,
-	// and are never changed by later edits to Settings.
-	if m.MaintenanceMuscles == nil {
-		m.MaintenanceMuscles = cloneStringSlice(settings.MaintenanceMuscles)
-	}
-	if len(m.AddRepMaxJumpPercents) == 0 {
-		m.AddRepMaxJumpPercents = cloneFloatMap(settings.AddRepMaxJumpPercents)
-	}
-	if m.CompoundRIR == nil {
-		m.CompoundRIR = &RIRRange{Start: settings.CompoundRIR.Start, End: settings.CompoundRIR.End, Configured: true}
-	}
-	if m.IsolationRIR == nil {
-		m.IsolationRIR = &RIRRange{Start: settings.IsolationRIR.Start, End: settings.IsolationRIR.End, Configured: true}
-	}
-	if m.CustomRIR == nil {
-		differs := rirRangesDiffer(*m.CompoundRIR, settings.CompoundRIR) ||
-			rirRangesDiffer(*m.IsolationRIR, settings.IsolationRIR)
-		m.CustomRIR = &differs
-	}
 	settings = mesoSettings(m, settings)
-	if m.DeloadWeightCut == "" {
-		m.DeloadWeightCut = settings.DeloadWeightCut
-	}
 	m.DeloadWeightCut = normalizeDeloadWeightCut(m.DeloadWeightCut)
 	m.DaysPerWeek = countTrainingDays(m.Days, func(d MesoDay) string { return d.Name })
 	for di := range m.Days {
@@ -691,7 +642,7 @@ func HydrateTargets(m *Mesocycle, settings Settings) {
 			if ex.RepEnd < ex.RepStart {
 				ex.RepEnd = ex.RepStart + 3
 			}
-			rir := rirRangeForMesocycle(m, *ex, settings)
+			rir := rirRangeForMesocycle(m, *ex)
 			ex.RIRStart = rir.Start
 			ex.RIREnd = rir.End
 			label, base, _ := InferIntensity(*ex, m.Weeks, m.IntraJumpPercent)
@@ -963,13 +914,15 @@ func CreateMesocycleFromDraft(req CreateMesocycleRequest, state State) Mesocycle
 	}
 	// RIR ranges are snapshotted into the mesocycle at creation, so later
 	// edits to Settings only apply to new mesocycles.
-	compoundRIR := normalizeMesoRIRRange(req.CompoundRIR)
-	if compoundRIR == nil {
-		compoundRIR = &RIRRange{Start: state.Settings.CompoundRIR.Start, End: state.Settings.CompoundRIR.End, Configured: true}
+	settingsCompoundRIR := clampRIRRange(state.Settings.CompoundRIR)
+	settingsIsolationRIR := clampRIRRange(state.Settings.IsolationRIR)
+	compoundRIR := settingsCompoundRIR
+	if req.CompoundRIR != nil {
+		compoundRIR = clampRIRRange(*req.CompoundRIR)
 	}
-	isolationRIR := normalizeMesoRIRRange(req.IsolationRIR)
-	if isolationRIR == nil {
-		isolationRIR = &RIRRange{Start: state.Settings.IsolationRIR.Start, End: state.Settings.IsolationRIR.End, Configured: true}
+	isolationRIR := settingsIsolationRIR
+	if req.IsolationRIR != nil {
+		isolationRIR = clampRIRRange(*req.IsolationRIR)
 	}
 	m := Mesocycle{
 		ID:                    newID("meso"),
@@ -987,6 +940,7 @@ func CreateMesocycleFromDraft(req CreateMesocycleRequest, state State) Mesocycle
 		DisableSetProgression: disableSetProgression,
 		CompoundRIR:           compoundRIR,
 		IsolationRIR:          isolationRIR,
+		CustomRIR:             rirRangesDiffer(compoundRIR, settingsCompoundRIR) || rirRangesDiffer(isolationRIR, settingsIsolationRIR),
 		MaintenanceMuscles:    cloneStringSlice(state.Settings.MaintenanceMuscles),
 		AddRepMaxJumpPercents: cloneFloatMap(state.Settings.AddRepMaxJumpPercents),
 		Notes:                 req.Notes,
@@ -1058,7 +1012,7 @@ func CreateMesocycleFromDraft(req CreateMesocycleRequest, state State) Mesocycle
 			if base10RM <= 0 {
 				base10RM = def.Base10RM
 			}
-			rir := rirRangeForMesocycle(&m, MesoExercise{IsCompound: def.IsCompound}, state.Settings)
+			rir := rirRangeForMesocycle(&m, MesoExercise{IsCompound: def.IsCompound})
 			// Derive starting reps from the exercise's intensity tier and the
 			// configured RIR target instead of copying the catalog default, so
 			// the range matches the mesocycle's RIR plan. Explicit draft reps
@@ -1199,8 +1153,8 @@ func NextMesocycle(prev Mesocycle, settings Settings) Mesocycle {
 	next.CurrentWeek = 1
 	next.CurrentDay = 0
 	next.InterJumpPercent = jump
-	next.CompoundRIR = normalizeMesoRIRRange(prev.CompoundRIR)
-	next.IsolationRIR = normalizeMesoRIRRange(prev.IsolationRIR)
+	next.CompoundRIR = prev.CompoundRIR
+	next.IsolationRIR = prev.IsolationRIR
 	// The next mesocycle is a new one: settings-derived defaults (maintenance
 	// muscles, rep-progression jump cutoffs) are snapshotted fresh from the
 	// current Settings.

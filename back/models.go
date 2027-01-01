@@ -76,33 +76,28 @@ type Mesocycle struct {
 	SourceTemplate   string  `json:"sourceTemplate,omitempty"`
 	IntraJumpPercent float64 `json:"intraJumpPercent"`
 	InterJumpPercent float64 `json:"interJumpPercent"`
-	DeloadWeightCut  string  `json:"deloadWeightCut,omitempty"`
+	DeloadWeightCut  string  `json:"deloadWeightCut"`
 	// DisableSetProgression keeps set counts fixed for the whole mesocycle
 	// while weight and rep progression continue.
 	DisableSetProgression bool `json:"disableSetProgression,omitempty"`
 	// CompoundRIR and IsolationRIR are the RIR ranges this mesocycle runs
 	// with. They are snapshotted from Settings (or the creation request)
 	// when the mesocycle is created, so later edits to Settings only apply
-	// to new mesocycles. When nil (legacy data), they fall back to
-	// Settings.CompoundRIR / Settings.IsolationRIR.
-	CompoundRIR  *RIRRange `json:"compoundRir,omitempty"`
-	IsolationRIR *RIRRange `json:"isolationRir,omitempty"`
+	// to new mesocycles.
+	CompoundRIR  RIRRange `json:"compoundRir"`
+	IsolationRIR RIRRange `json:"isolationRir"`
 	// CustomRIR records whether the mesocycle's RIR ranges diverged from the
 	// Settings defaults when they were assigned (at creation or an explicit
 	// edit). It is a display hint for the builder's custom RIR toggle, not a
 	// progression input: the ranges themselves are what the mesocycle runs.
-	// Nil for legacy data, which adopts the current defaults on first
-	// hydration.
-	CustomRIR *bool `json:"customRir,omitempty"`
+	CustomRIR bool `json:"customRir"`
 	// MaintenanceMuscles is a snapshot of Settings.MaintenanceMuscles taken
 	// when the mesocycle is created. Later edits to Settings only apply to
-	// new mesocycles. Empty for legacy data, which adopts the current
-	// settings on first hydration.
+	// new mesocycles.
 	MaintenanceMuscles []string `json:"maintenanceMuscles"`
 	// AddRepMaxJumpPercents is a snapshot of Settings.AddRepMaxJumpPercents
 	// taken when the mesocycle is created. Later edits to Settings only
-	// apply to new mesocycles. Empty for legacy data, which adopts the
-	// current settings on first hydration.
+	// apply to new mesocycles.
 	AddRepMaxJumpPercents map[string]float64 `json:"addRepMaxJumpPercents"`
 	Notes                 string             `json:"notes,omitempty"`
 	Days                  []MesoDay          `json:"days"`
@@ -172,9 +167,8 @@ type Biofeedback struct {
 }
 
 type RIRRange struct {
-	Start      int  `json:"start"`
-	End        int  `json:"end"`
-	Configured bool `json:"configured,omitempty"`
+	Start int `json:"start"`
+	End   int `json:"end"`
 }
 
 type Settings struct {
@@ -224,8 +218,8 @@ func DefaultSettings() Settings {
 		MesocycleWeeks:        5,
 		DeloadWeightCut:       "none",
 		AddRepMaxJumpPercents: DefaultAddRepMaxJumpPercents(),
-		CompoundRIR:           RIRRange{Start: 3, End: 0, Configured: true},
-		IsolationRIR:          RIRRange{Start: 3, End: 0, Configured: true},
+		CompoundRIR:           RIRRange{Start: 3, End: 0},
+		IsolationRIR:          RIRRange{Start: 3, End: 0},
 	}
 }
 

@@ -504,8 +504,8 @@ test("default rep ranges derive from the configured RIR target", () => {
   assert.equal(m.days[0].exercises[0].repStart, 7);
   assert.equal(m.days[0].exercises[0].repEnd, 10);
 
-  settings.compoundRir = { start: 4, end: 1, configured: true };
-  settings.isolationRir = { start: 4, end: 1, configured: true };
+  settings.compoundRir = { start: 4, end: 1 };
+  settings.isolationRir = { start: 4, end: 1 };
   const m41 = createMesocycleFromDraft(req, state, library);
   assert.equal(m41.days[0].exercises[0].repStart, 6);
   assert.equal(m41.days[0].exercises[0].repEnd, 9);
@@ -518,8 +518,8 @@ test("default rep ranges derive from the configured RIR target", () => {
 
   // Explicit start without a usable end falls back to the derived end; a
   // start above the derived band extends three reps past the start.
-  settings.compoundRir = { start: 3, end: 0, configured: true };
-  settings.isolationRir = { start: 3, end: 0, configured: true };
+  settings.compoundRir = { start: 3, end: 0 };
+  settings.isolationRir = { start: 3, end: 0 };
   req.days[0].muscleGroups[0].repStart = 8;
   req.days[0].muscleGroups[0].repEnd = undefined;
   const mStartOnly = createMesocycleFromDraft(req, state, library);
@@ -602,8 +602,8 @@ test("mesocycle RIR ranges are snapshotted at creation and kept when omitted", (
 
   // Without overrides the new mesocycle snapshots the global 3→0 settings.
   const plain = createMesocycleFromDraft(req, state, library);
-  assert.deepEqual(plain.compoundRir, { start: 3, end: 0, configured: true });
-  assert.deepEqual(plain.isolationRir, { start: 3, end: 0, configured: true });
+  assert.deepEqual(plain.compoundRir, { start: 3, end: 0 });
+  assert.deepEqual(plain.isolationRir, { start: 3, end: 0 });
   assert.equal(plain.days[0].exercises[0].rirStart, 3);
   assert.equal(plain.days[0].exercises[0].rirEnd, 0);
   assert.equal(plain.customRir, false);
@@ -623,12 +623,10 @@ test("mesocycle RIR ranges are snapshotted at creation and kept when omitted", (
   assert.deepEqual(overridden.compoundRir, {
     start: 1,
     end: -1,
-    configured: true,
   });
   assert.deepEqual(overridden.isolationRir, {
     start: 4,
     end: 2,
-    configured: true,
   });
   assert.equal(overridden.customRir, true);
   const bench = overridden.days[0].exercises[0];
@@ -655,8 +653,8 @@ test("mesocycle RIR ranges are snapshotted at creation and kept when omitted", (
 
   // The next mesocycle carries the overrides over.
   const next = nextMesocycle(overridden, settings);
-  assert.deepEqual(next.compoundRir, { start: 1, end: -1, configured: true });
-  assert.deepEqual(next.isolationRir, { start: 4, end: 2, configured: true });
+  assert.deepEqual(next.compoundRir, { start: 1, end: -1 });
+  assert.deepEqual(next.isolationRir, { start: 4, end: 2 });
   assert.equal(next.customRir, true);
 
   // Updating without overrides keeps the mesocycle's own snapshotted
@@ -670,12 +668,10 @@ test("mesocycle RIR ranges are snapshotted at creation and kept when omitted", (
   assert.deepEqual(updated.compoundRir, {
     start: 1,
     end: -1,
-    configured: true,
   });
   assert.deepEqual(updated.isolationRir, {
     start: 4,
     end: 2,
-    configured: true,
   });
   assert.equal(updated.days[0].exercises[0].rirStart, 1);
   assert.equal(updated.customRir, true);
@@ -745,7 +741,6 @@ test("customRir flag tracks divergence on explicit range updates", () => {
   assert.deepEqual(custom.compoundRir, {
     start: 4,
     end: 1,
-    configured: true,
   });
 
   // ...while an explicit assignment matching the defaults is not.
@@ -764,7 +759,6 @@ test("customRir flag tracks divergence on explicit range updates", () => {
   assert.deepEqual(standard.compoundRir, {
     start: 3,
     end: 0,
-    configured: true,
   });
 
   // Omitting the ranges keeps both the frozen range and the flag.
@@ -778,7 +772,6 @@ test("customRir flag tracks divergence on explicit range updates", () => {
   assert.deepEqual(kept.compoundRir, {
     start: 4,
     end: 1,
-    configured: true,
   });
 });
 
@@ -859,13 +852,13 @@ test("settings edits do not retroactively change an existing mesocycle", () => {
   const curlRepsBefore = curlEx.weeks.map((w) => w.sets[0].targetReps);
 
   // Change every settings-derived default and re-hydrate.
-  settings.compoundRir = { start: 4, end: 1, configured: true };
-  settings.isolationRir = { start: 4, end: 1, configured: true };
+  settings.compoundRir = { start: 4, end: 1 };
+  settings.isolationRir = { start: 4, end: 1 };
   settings.maintenanceMuscles = ["Chest", "Biceps"];
   settings.addRepMaxJumpPercents = { heavy: 0.5, moderate: 0.5, light: 0.5 };
   hydrateTargets(m, settings);
 
-  assert.deepEqual(m.compoundRir, { start: 3, end: 0, configured: true });
+  assert.deepEqual(m.compoundRir, { start: 3, end: 0 });
   // The custom flag was frozen at creation (ranges matched the defaults)
   // and is not re-evaluated against the changed settings.
   assert.equal(m.customRir, false);
@@ -898,63 +891,6 @@ test("settings edits do not retroactively change an existing mesocycle", () => {
       `curl week ${wi + 1} reps`,
     );
   });
-});
-
-test("legacy mesocycle adopts settings once and stays frozen", () => {
-  const settings = normalizeSettings({});
-  const m: Mesocycle = {
-    id: "meso_legacy",
-    name: "Legacy",
-    goal: "bulk",
-    units: "lb",
-    weeks: 5,
-    daysPerWeek: 1,
-    currentWeek: 1,
-    currentDay: 0,
-    createdAt: "2026-01-01T00:00:00Z",
-    startedAt: "2026-01-01T00:00:00Z",
-    status: "active",
-    intraJumpPercent: 7.5,
-    interJumpPercent: 5,
-    days: [
-      {
-        id: "day_1",
-        name: "Monday",
-        exercises: [
-          {
-            id: "mex_1",
-            exerciseId: "flat-barbell-bench-press",
-            name: "Flat Barbell Bench Press",
-            muscle: "Chest",
-            equipment: "Barbell",
-            repStart: 7,
-            repEnd: 10,
-            base10rm: 185,
-            weightIncrement: 2.5,
-            isCompound: true,
-            sets: 2,
-            weeks: [],
-          },
-        ],
-      },
-    ],
-  };
-  settings.compoundRir = { start: 4, end: 1, configured: true };
-  settings.maintenanceMuscles = ["Chest"];
-  hydrateTargets(m, settings);
-  assert.deepEqual(m.compoundRir, { start: 4, end: 1, configured: true });
-  // The adopted ranges match the settings, so the mesocycle is not custom.
-  assert.equal(m.customRir, false);
-  assert.deepEqual(m.maintenanceMuscles, ["Chest"]);
-  assert.equal(m.days[0].exercises[0].intensityLabel, "Maintenance");
-
-  // Later settings edits must not change it again.
-  settings.compoundRir = { start: 2, end: 0, configured: true };
-  settings.maintenanceMuscles = [];
-  hydrateTargets(m, settings);
-  assert.deepEqual(m.compoundRir, { start: 4, end: 1, configured: true });
-  assert.equal(m.customRir, false);
-  assert.equal(m.days[0].exercises[0].intensityLabel, "Maintenance");
 });
 
 test("reset helpers clear set logs, feedback, and mesocycle progress", () => {

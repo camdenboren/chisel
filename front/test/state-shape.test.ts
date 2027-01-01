@@ -88,8 +88,8 @@ const sample = {
       interJumpPercent: 5,
       deloadWeightCut: "none",
       disableSetProgression: false,
-      compoundRir: { start: 4, end: 1, configured: true },
-      isolationRir: { start: 2, end: 0, configured: true },
+      compoundRir: { start: 4, end: 1 },
+      isolationRir: { start: 2, end: 0 },
       customRir: true,
       maintenanceMuscles: [],
       addRepMaxJumpPercents: { heavy: 5, moderate: 5, light: 5 },
@@ -185,8 +185,8 @@ const sample = {
     deloadWeightCut: "none",
     disableSetProgression: false,
     addRepMaxJumpPercents: { heavy: 5, moderate: 5, light: 5 },
-    compoundRir: { start: 3, end: 0, configured: true },
-    isolationRir: { start: 3, end: 0, configured: true },
+    compoundRir: { start: 3, end: 0 },
+    isolationRir: { start: 3, end: 0 },
   },
 } satisfies State;
 

@@ -39,19 +39,15 @@ export const DEFAULT_SETTINGS: Settings = {
   deloadWeightCut: "none",
   disableSetProgression: false,
   addRepMaxJumpPercents: { ...DEFAULT_ADD_REP_MAX_JUMP_PERCENTS },
-  compoundRir: { start: 3, end: 0, configured: true },
-  isolationRir: { start: 3, end: 0, configured: true },
+  compoundRir: { start: 3, end: 0 },
+  isolationRir: { start: 3, end: 0 },
 };
 
 function normalizeRirRange(range?: RIRRange): RIRRange {
   const r = range || { start: 3, end: 0 };
-  if (!r.configured && r.start === 0 && r.end === 0) {
-    return { start: 3, end: 0, configured: true };
-  }
   return {
     start: clamp(Math.round(r.start), -1, 4),
     end: clamp(Math.round(r.end), -1, 4),
-    configured: true,
   };
 }
 
@@ -127,18 +123,17 @@ export function normalizeDeloadWeightCut(value?: string): string {
   return value === "full" || value === "second-half" ? value : "none";
 }
 
-// mesoSettings overlays a mesocycle's frozen settings snapshots (maintenance
-// muscles, rep-progression jump cutoffs) onto the global settings, so edits
-// to Settings only apply to mesocycles created after the change.
+// mesoSettings overlays a mesocycle's snapshotted settings onto the global
+// settings, so edits to Settings only apply to mesocycles created after the
+// change.
 export function mesoSettings(
   m: Pick<Mesocycle, "maintenanceMuscles" | "addRepMaxJumpPercents">,
   settings: Settings,
 ): Settings {
   return {
     ...settings,
-    maintenanceMuscles: m.maintenanceMuscles ?? settings.maintenanceMuscles,
-    addRepMaxJumpPercents:
-      m.addRepMaxJumpPercents ?? settings.addRepMaxJumpPercents,
+    maintenanceMuscles: m.maintenanceMuscles,
+    addRepMaxJumpPercents: m.addRepMaxJumpPercents,
   };
 }
 
@@ -222,10 +217,9 @@ export function calculateSets(
 export function mapBiofeedback(
   f: Biofeedback,
 ): [number, number, number, number] {
-  const effort = f.effort || 0;
   return [
     clamp(f.pump, 1, 4),
-    clamp(effort, 1, 4),
+    clamp(f.effort, 1, 4),
     clamp(f.soreness, 1, 4),
     clamp(f.joint, 1, 4),
   ];
@@ -233,8 +227,7 @@ export function mapBiofeedback(
 
 export function isFeedbackComplete(f: Biofeedback | undefined): boolean {
   if (!f) return false;
-  const effort = f.effort || 0;
-  return f.pump > 0 && effort > 0 && f.soreness > 0 && f.joint > 0;
+  return f.pump > 0 && f.effort > 0 && f.soreness > 0 && f.joint > 0;
 }
 
 export function targetsMuscle(
@@ -277,9 +270,8 @@ function addFeedbackToAggregate(
     agg.pumpSum += clamp(fb.pump, 1, 4);
     agg.pumpCount += 1;
   }
-  const effort = fb.effort || 0;
-  if (effort > 0) {
-    agg.effortSum += clamp(effort, 1, 4);
+  if (fb.effort > 0) {
+    agg.effortSum += clamp(fb.effort, 1, 4);
     agg.effortCount += 1;
   }
   if (fb.soreness > 0) {
@@ -459,8 +451,7 @@ function collectSessionFeedback(
     const fb = ex.weeks[weekIdx]?.feedback;
     if (!fb) continue;
     if (fb.pump > 0) values.pump.push(clamp(fb.pump, 1, 4));
-    const effort = fb.effort || 0;
-    if (effort > 0) values.effort.push(clamp(effort, 1, 4));
+    if (fb.effort > 0) values.effort.push(clamp(fb.effort, 1, 4));
     if (fb.soreness > 0) values.soreness.push(clamp(fb.soreness, 1, 4));
     if (fb.joint > 0) values.joint.push(clamp(fb.joint, 1, 4));
   }
@@ -856,25 +847,13 @@ export function resetMesocycle(m: Mesocycle): void {
 
 export function hydrateTargets(m: Mesocycle, settingsInput: Settings): void {
   const globalSettings = normalizeSettings(settingsInput);
-  // Freeze the settings-derived values this mesocycle runs with. Legacy
-  // mesocycles without snapshots adopt the current settings once, here,
-  // and are never changed by later edits to Settings.
-  m.maintenanceMuscles ??= [...globalSettings.maintenanceMuscles];
-  m.addRepMaxJumpPercents ??= { ...globalSettings.addRepMaxJumpPercents };
-  m.compoundRir ??= { ...globalSettings.compoundRir };
-  m.isolationRir ??= { ...globalSettings.isolationRir };
-  m.customRir ??=
-    rirRangesDiffer(m.compoundRir, globalSettings.compoundRir) ||
-    rirRangesDiffer(m.isolationRir, globalSettings.isolationRir);
   const settings = mesoSettings(m, globalSettings);
   m.weeks = Math.max(1, m.weeks || settings.mesocycleWeeks || 5);
   m.units = m.units || settings.units || "lb";
   m.goal = m.goal || settings.goal || "bulk";
   m.status = m.status || "active";
   m.currentWeek = clamp(m.currentWeek || 1, 1, m.weeks);
-  m.deloadWeightCut = normalizeDeloadWeightCut(
-    m.deloadWeightCut || settings.deloadWeightCut,
-  );
+  m.deloadWeightCut = normalizeDeloadWeightCut(m.deloadWeightCut);
   m.daysPerWeek = countTrainingDays(m.days);
 
   for (const [dayIdx, day] of m.days.entries()) {
@@ -883,7 +862,7 @@ export function hydrateTargets(m: Mesocycle, settingsInput: Settings): void {
       ex.weightIncrement = ex.weightIncrement || 5;
       ex.repStart = ex.repStart || 12;
       ex.repEnd = Math.max(ex.repStart, ex.repEnd || ex.repStart + 3);
-      const range = rirRangeForMesocycle(m, ex.isCompound, settings);
+      const range = rirRangeForMesocycle(m, ex.isCompound);
       ex.rirStart = range.start;
       ex.rirEnd = range.end;
       const intensity = inferIntensity(ex, m.weeks, m.intraJumpPercent);
@@ -1056,36 +1035,23 @@ function findExerciseDefinition(
   return undefined;
 }
 
-function rirRangeFor(compound: boolean, settings: Settings) {
-  return compound ? settings.compoundRir : settings.isolationRir;
-}
-
-// rirRangeForMesocycle resolves the RIR range for an exercise, honoring the
-// mesocycle's snapshotted ranges and falling back to the global settings
-// only for legacy mesocycles that predate the snapshot.
+// rirRangeForMesocycle returns the mesocycle's snapshotted RIR range for the
+// exercise's intensity tier.
 function rirRangeForMesocycle(
-  overrides: { compoundRir?: RIRRange; isolationRir?: RIRRange } | null,
+  m: Pick<Mesocycle, "compoundRir" | "isolationRir">,
   compound: boolean,
-  settings: Settings,
 ): RIRRange {
-  if (overrides) {
-    if (compound && overrides.compoundRir) return overrides.compoundRir;
-    if (!compound && overrides.isolationRir) return overrides.isolationRir;
-  }
-  return rirRangeFor(compound, settings);
+  return compound ? m.compoundRir : m.isolationRir;
 }
 
 function clampRirRange(range: RIRRange): RIRRange {
   return {
     start: clamp(Math.round(range.start), -1, 4),
     end: clamp(Math.round(range.end), -1, 4),
-    configured: true,
   };
 }
 
-// normalizeMesoRirRanges clamps requested mesocycle RIR overrides, keeping
-// explicit zero values (unlike normalizeRirRange, which treats an unset zero
-// range as "use defaults").
+// normalizeMesoRirRanges clamps requested mesocycle RIR overrides.
 function normalizeMesoRirRanges(req: {
   compoundRir?: RIRRange;
   isolationRir?: RIRRange;
@@ -1098,8 +1064,7 @@ function normalizeMesoRirRanges(req: {
   };
 }
 
-// rirRangesDiffer reports whether two RIR ranges diverge. Both sides are
-// normalized (configured is always true), so only start/end matter.
+// rirRangesDiffer reports whether two RIR ranges diverge.
 function rirRangesDiffer(a: RIRRange, b: RIRRange): boolean {
   return a.start !== b.start || a.end !== b.end;
 }
@@ -1138,10 +1103,10 @@ export function createMesocycleFromDraft(
   const rirOverrides = normalizeMesoRirRanges(req);
   // RIR ranges are snapshotted into the new mesocycle at creation, so later
   // edits to Settings only apply to new mesocycles.
-  const compoundRir = rirOverrides.compoundRir ?? { ...settings.compoundRir };
-  const isolationRir = rirOverrides.isolationRir ?? {
-    ...settings.isolationRir,
-  };
+  const compoundRir =
+    rirOverrides.compoundRir ?? clampRirRange(settings.compoundRir);
+  const isolationRir =
+    rirOverrides.isolationRir ?? clampRirRange(settings.isolationRir);
 
   const m: Mesocycle = {
     id: uid("meso"),
@@ -1163,6 +1128,9 @@ export function createMesocycleFromDraft(
       req.disableSetProgression ?? settings.disableSetProgression ?? false,
     compoundRir,
     isolationRir,
+    customRir:
+      rirRangesDiffer(compoundRir, settings.compoundRir) ||
+      rirRangesDiffer(isolationRir, settings.isolationRir),
     maintenanceMuscles: [...settings.maintenanceMuscles],
     addRepMaxJumpPercents: { ...settings.addRepMaxJumpPercents },
     notes: req.notes,
@@ -1287,7 +1255,7 @@ export function updateMesocycleFromDraft(
   m.weeks = weeks;
   m.startedAt = startedAt;
   m.deloadWeightCut = normalizeDeloadWeightCut(
-    req.deloadWeightCut || m.deloadWeightCut || settings.deloadWeightCut,
+    req.deloadWeightCut || m.deloadWeightCut,
   );
   m.disableSetProgression =
     req.disableSetProgression ?? m.disableSetProgression ?? false;
@@ -1300,11 +1268,7 @@ export function updateMesocycleFromDraft(
   // An explicit range assignment re-evaluates the custom flag: the mesocycle
   // counts as custom only when its ranges diverge from the current defaults.
   // Omitting the ranges keeps both the frozen ranges and the flag.
-  if (
-    (rirOverrides.compoundRir || rirOverrides.isolationRir) &&
-    m.compoundRir &&
-    m.isolationRir
-  ) {
+  if (rirOverrides.compoundRir || rirOverrides.isolationRir) {
     m.customRir =
       rirRangesDiffer(m.compoundRir, settings.compoundRir) ||
       rirRangesDiffer(m.isolationRir, settings.isolationRir);
@@ -1419,11 +1383,7 @@ export function updateMesocycleFromDraft(
             isCompound: false,
             custom: true,
           } as Exercise);
-        const range = rirRangeForMesocycle(
-          { compoundRir: m.compoundRir, isolationRir: m.isolationRir },
-          source.isCompound,
-          settings,
-        );
+        const range = rirRangeForMesocycle(m, source.isCompound);
         const derived = defaultRepRangeForRIR(
           inferIntensity({ repStart: source.repStart }, 1).label,
           range,

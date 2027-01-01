@@ -138,13 +138,11 @@
         },
         "compoundRir": {
           "start": 3,
-          "end": 0,
-          "configured": true
+          "end": 0
         },
         "isolationRir": {
           "start": 3,
-          "end": 0,
-          "configured": true
+          "end": 0
         }
       },
       "weeks": 5,
@@ -217,13 +215,11 @@
         },
         "compoundRir": {
           "start": 3,
-          "end": 0,
-          "configured": true
+          "end": 0
         },
         "isolationRir": {
           "start": 3,
-          "end": 0,
-          "configured": true
+          "end": 0
         }
       },
       "weeks": 5,
@@ -295,13 +291,11 @@
         },
         "compoundRir": {
           "start": 3,
-          "end": 0,
-          "configured": true
+          "end": 0
         },
         "isolationRir": {
           "start": 3,
-          "end": 0,
-          "configured": true
+          "end": 0
         }
       },
       "weeks": 5,
@@ -373,13 +367,11 @@
         },
         "compoundRir": {
           "start": 3,
-          "end": 0,
-          "configured": true
+          "end": 0
         },
         "isolationRir": {
           "start": 3,
-          "end": 0,
-          "configured": true
+          "end": 0
         }
       },
       "weeks": 4,
@@ -450,13 +442,11 @@
         },
         "compoundRir": {
           "start": 3,
-          "end": 0,
-          "configured": true
+          "end": 0
         },
         "isolationRir": {
           "start": 3,
-          "end": 0,
-          "configured": true
+          "end": 0
         }
       },
       "weeks": 5,
@@ -516,13 +506,11 @@
       },
       "compoundRir": {
         "start": 3,
-        "end": 0,
-        "configured": true
+        "end": 0
       },
       "isolationRir": {
         "start": 3,
-        "end": 0,
-        "configured": true
+        "end": 0
       }
     },
     "mesocycle": {
@@ -539,6 +527,23 @@
       "status": "active",
       "intraJumpPercent": 7.5,
       "interJumpPercent": 5,
+      "compoundRir": {
+        "start": 3,
+        "end": 0
+      },
+      "isolationRir": {
+        "start": 3,
+        "end": 0
+      },
+      "customRir": false,
+      "maintenanceMuscles": [
+        "Biceps"
+      ],
+      "addRepMaxJumpPercents": {
+        "heavy": 2.5,
+        "moderate": 2.5,
+        "light": 2.5
+      },
       "deloadWeightCut": "second-half",
       "days": [
         {
@@ -1243,13 +1248,11 @@
       },
       "compoundRir": {
         "start": 3,
-        "end": 0,
-        "configured": true
+        "end": 0
       },
       "isolationRir": {
         "start": 3,
-        "end": 0,
-        "configured": true
+        "end": 0
       }
     },
     "mesocycle": {
@@ -1266,6 +1269,23 @@
       "status": "active",
       "intraJumpPercent": 7.5,
       "interJumpPercent": 5,
+      "compoundRir": {
+        "start": 3,
+        "end": 0
+      },
+      "isolationRir": {
+        "start": 3,
+        "end": 0
+      },
+      "customRir": false,
+      "maintenanceMuscles": [
+        "Biceps"
+      ],
+      "addRepMaxJumpPercents": {
+        "heavy": 2.5,
+        "moderate": 2.5,
+        "light": 2.5
+      },
       "deloadWeightCut": "none",
       "days": [
         {

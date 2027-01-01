@@ -69,13 +69,9 @@ func ensureCollections(app core.App) error {
 	return nil
 }
 
-func normalizeRIRRange(r RIRRange) RIRRange {
-	if !r.Configured && r.Start == 0 && r.End == 0 {
-		r = RIRRange{Start: 3, End: 0}
-	}
+func clampRIRRange(r RIRRange) RIRRange {
 	r.Start = clamp(r.Start, -1, 4)
 	r.End = clamp(r.End, -1, 4)
-	r.Configured = true
 	return r
 }
 
@@ -135,11 +131,11 @@ func normalizeState(s *State) {
 	}
 	s.Settings.DeloadWeightCut = normalizeDeloadWeightCut(s.Settings.DeloadWeightCut)
 	s.Settings.AddRepMaxJumpPercents = normalizeAddRepMaxJumpPercents(s.Settings.AddRepMaxJumpPercents, def.AddRepMaxJumpPercents)
-	s.Settings.CompoundRIR = normalizeRIRRange(s.Settings.CompoundRIR)
-	s.Settings.IsolationRIR = normalizeRIRRange(s.Settings.IsolationRIR)
+	s.Settings.CompoundRIR = clampRIRRange(s.Settings.CompoundRIR)
+	s.Settings.IsolationRIR = clampRIRRange(s.Settings.IsolationRIR)
 	for i := range s.Mesocycles {
-		s.Mesocycles[i].CompoundRIR = normalizeMesoRIRRange(s.Mesocycles[i].CompoundRIR)
-		s.Mesocycles[i].IsolationRIR = normalizeMesoRIRRange(s.Mesocycles[i].IsolationRIR)
+		s.Mesocycles[i].CompoundRIR = clampRIRRange(s.Mesocycles[i].CompoundRIR)
+		s.Mesocycles[i].IsolationRIR = clampRIRRange(s.Mesocycles[i].IsolationRIR)
 		HydrateTargets(&s.Mesocycles[i], s.Settings)
 	}
 }

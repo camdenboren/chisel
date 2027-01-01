@@ -137,17 +137,15 @@ function readCache(): (CacheShape & CatalogShape) | null {
   try {
     const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<CacheShape & CatalogShape>;
+    const parsed = JSON.parse(raw) as Partial<CacheShape>;
     if (!parsed?.user || !parsed?.state) return null;
-    let library = parsed.library || [];
-    let templates = parsed.templates || [];
-    if (!parsed.library && !parsed.templates) {
-      const catalogRaw = localStorage.getItem(CATALOG_KEY);
-      if (catalogRaw) {
-        const catalog = JSON.parse(catalogRaw) as Partial<CatalogShape>;
-        library = catalog.library || [];
-        templates = catalog.templates || [];
-      }
+    let library: Exercise[] = [];
+    let templates: Template[] = [];
+    const catalogRaw = localStorage.getItem(CATALOG_KEY);
+    if (catalogRaw) {
+      const catalog = JSON.parse(catalogRaw) as Partial<CatalogShape>;
+      library = catalog.library || [];
+      templates = catalog.templates || [];
     }
     const state = normalizeState(parsed.state);
     return { user: parsed.user, state, library, templates };
