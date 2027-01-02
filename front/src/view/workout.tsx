@@ -755,7 +755,7 @@ export function WorkoutView({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-xl font-semibold sm:text-2xl">
-              WEEK {currentWeek} DAY {dayIdx + 1}{" "}
+              WEEK {currentWeek} WORKOUT {dayIdx + 1}{" "}
               <span className="font-normal text-muted-foreground">
                 {day.name}
               </span>
