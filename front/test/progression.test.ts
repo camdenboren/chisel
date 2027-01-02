@@ -5,12 +5,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
+  DEFAULT_LINEAR_RAMP_PERCENT,
   calculateSets,
   createMesocycleFromDraft,
   defaultRepRangeForRIR,
   estimateRepsAtWeight,
+  exerciseRampPercent,
   hydrateTargets,
   inferIntensity,
+  mesoSettings,
+  normalizeLinearRampPercent,
   nextMesocycle,
   normalizeSettings,
   resetDayWeek,
@@ -141,10 +145,12 @@ test("target golden vectors", () => {
     };
   }[]) {
     const settings = normalizeSettings(tc.settings);
+    // Exercises with rep progression disabled ramp on the Settings linear
+    // percent, so the expected increment follows that ramp too.
     const intensity = inferIntensity(
       tc.exercise,
       tc.weeks,
-      tc.intraJumpPercent,
+      exerciseRampPercent(tc.exercise, settings, tc.intraJumpPercent),
     );
     assert.equal(intensity.label, tc.want.label, tc.name);
     assert.ok(
@@ -1009,5 +1015,208 @@ test("builder drafts update existing mesocycles while preserving logs and feedba
   assert.equal(
     updatedEx.weeks[0].sets[1].weight,
     updatedEx.weeks[0].sets[1].targetWeight,
+  );
+});
+
+// Per exercise (never mesocycle-wide): disabling rep progression keeps the reps
+// flat for the whole mesocycle and swaps the mesocycle's goal-derived intra jump
+// for the Settings linear ramp, which defaults to 12.5%.
+test("disabling rep progression per exercise ramps the load linearly instead", () => {
+  const settings = normalizeSettings({});
+  const fixed: MesoExercise = {
+    id: "fixed",
+    exerciseId: "",
+    name: "Skullcrusher",
+    muscle: "Triceps",
+    equipment: "",
+    repStart: 12,
+    repEnd: 15,
+    base10rm: 100,
+    weightIncrement: 5,
+    isCompound: false,
+    sets: 2,
+    disableRepProgression: true,
+    weeks: [],
+  };
+  const plain: MesoExercise = { ...fixed, disableRepProgression: false };
+
+  const wantWeights = [65, 70, 75, 80, 65];
+  for (let week = 1; week <= 5; week++) {
+    assert.equal(
+      targetWeight(fixed, week, 5, settings, 7.5),
+      wantWeights[week - 1],
+      `week ${week} weight should follow the 12.5% linear ramp, not the 7.5% mesocycle jump`,
+    );
+    // The deload week still halves the fixed reps.
+    assert.equal(
+      targetReps(fixed, week, 5, settings, 7.5),
+      week === 5 ? 6 : 12,
+    );
+  }
+  // The same exercise without the option still progresses reps.
+  assert.notEqual(targetReps(plain, 3, 5, settings, 7.5), 12);
+
+  // The ramp comes from Settings: an exercise whose rep progression is still
+  // on ignores it.
+  assert.equal(exerciseRampPercent(plain, settings, 7.5), 7.5);
+});
+
+test("linear ramp percent defaults to 12.5 and is normalized", () => {
+  for (const value of [0, -5, 250]) {
+    assert.equal(
+      exerciseRampPercent(
+        { disableRepProgression: true },
+        normalizeSettings({ linearRampPercent: value }),
+        7.5,
+      ),
+      DEFAULT_LINEAR_RAMP_PERCENT,
+    );
+    assert.equal(
+      normalizeLinearRampPercent(value),
+      DEFAULT_LINEAR_RAMP_PERCENT,
+    );
+  }
+  assert.equal(
+    exerciseRampPercent(
+      { disableRepProgression: true },
+      normalizeSettings({ linearRampPercent: 20 }),
+      7.5,
+    ),
+    20,
+  );
+  assert.equal(normalizeLinearRampPercent(12.567), 12.57);
+});
+
+test("the per-exercise override flows from builder drafts into a mesocycle", () => {
+  const settings = normalizeSettings({});
+  const state: State = {
+    schemaVersion: 1,
+    revision: 0,
+    customExercises: [],
+    templates: [],
+    mesocycles: [],
+    settings,
+  };
+  const req: CreateMesocycleRequest = {
+    name: "Fixed reps",
+    goal: "bulk",
+    units: "lb",
+    weeks: 5,
+    days: [
+      {
+        id: "day_1",
+        name: "Monday",
+        label: "",
+        muscleGroups: [
+          {
+            id: "mg_1",
+            muscle: "Triceps",
+            secondary: false,
+            exerciseId: "barbell-skullcrusher",
+            sets: 2,
+            base10rm: 100,
+            weightIncrement: 5,
+            repStart: 12,
+            repEnd: 15,
+            disableRepProgression: true,
+          },
+        ],
+      },
+    ],
+  };
+  const m = createMesocycleFromDraft(req, state, []);
+  const ex = m.days[0].exercises[0];
+  assert.equal(ex.disableRepProgression, true);
+  assert.deepEqual(
+    (m.days[0].muscleGroups ?? []).map((g) => g.disableRepProgression),
+    [true],
+  );
+  assert.deepEqual(
+    ex.weeks.map((week) => week.sets[0].targetWeight),
+    [65, 70, 75, 80, 65],
+  );
+  assert.deepEqual(
+    ex.weeks.map((week) => week.sets[0].targetReps),
+    [12, 12, 12, 12, 6],
+  );
+
+  // Unchecking the option in a later draft clears the override again.
+  const days = mesocycleToDraftDays(m);
+  days[0].muscleGroups[0].disableRepProgression = false;
+  const updated = updateMesocycleFromDraft(m, { ...req, days }, state, []);
+  const updatedEx = updated.days[0].exercises[0];
+  assert.equal(updatedEx.disableRepProgression, undefined);
+});
+
+// The linear ramp is snapshotted onto the mesocycle at creation: editing
+// Settings.linearRampPercent only affects mesocycles created after the change,
+// and fixed-rep exercises keep their frozen reps between mesocycles too.
+test("linear ramp percent is snapshotted per mesocycle", () => {
+  const settings = normalizeSettings({});
+  const state: State = {
+    schemaVersion: 1,
+    revision: 0,
+    customExercises: [],
+    templates: [],
+    mesocycles: [],
+    settings,
+  };
+  const req: CreateMesocycleRequest = {
+    name: "Fixed reps",
+    goal: "bulk",
+    units: "lb",
+    weeks: 5,
+    days: [
+      {
+        id: "day_1",
+        name: "Monday",
+        label: "",
+        muscleGroups: [
+          {
+            id: "mg_1",
+            muscle: "Triceps",
+            secondary: false,
+            exerciseId: "barbell-skullcrusher",
+            sets: 2,
+            base10rm: 100,
+            weightIncrement: 5,
+            repStart: 12,
+            repEnd: 15,
+            disableRepProgression: true,
+          },
+        ],
+      },
+    ],
+  };
+  const m = createMesocycleFromDraft(req, state, []);
+  assert.equal(m.linearRampPercent, DEFAULT_LINEAR_RAMP_PERCENT);
+
+  // Editing the global setting does not retarget the in-flight mesocycle.
+  const edited = normalizeSettings({ ...settings, linearRampPercent: 20 });
+  const ex = m.days[0].exercises[0];
+  assert.equal(
+    targetWeight(ex, 2, 5, mesoSettings(m, edited), m.intraJumpPercent),
+    70,
+    "week 2 should still follow the snapshotted 12.5% ramp",
+  );
+
+  // The next mesocycle snapshots the edited setting instead, and keeps the
+  // frozen reps while only the load carries progression.
+  const next = nextMesocycle(m, edited);
+  assert.equal(next.linearRampPercent, 20);
+  const nextEx = next.days[0].exercises[0];
+  assert.equal(nextEx.repStart, ex.repStart);
+  assert.equal(nextEx.repEnd, ex.repEnd);
+  assert.ok(nextEx.base10rm > ex.base10rm);
+  assert.notEqual(
+    targetWeight(
+      nextEx,
+      2,
+      5,
+      mesoSettings(next, edited),
+      next.intraJumpPercent,
+    ),
+    70,
+    "the next mesocycle should ramp on the edited 20% setting",
   );
 });

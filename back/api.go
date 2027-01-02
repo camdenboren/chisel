@@ -123,6 +123,7 @@ func normalizeState(s *State) {
 	def := DefaultSettings()
 	s.Settings.IntraJumpPercents = normalizeJumpPercents(s.Settings.IntraJumpPercents, def.IntraJumpPercents)
 	s.Settings.InterJumpPercents = normalizeJumpPercents(s.Settings.InterJumpPercents, def.InterJumpPercents)
+	s.Settings.LinearRampPercent = normalizeLinearRampPercent(s.Settings.LinearRampPercent)
 	if s.Settings.MaintenanceMuscles == nil {
 		s.Settings.MaintenanceMuscles = []string{}
 	}
@@ -136,6 +137,11 @@ func normalizeState(s *State) {
 	for i := range s.Mesocycles {
 		s.Mesocycles[i].CompoundRIR = clampRIRRange(s.Mesocycles[i].CompoundRIR)
 		s.Mesocycles[i].IsolationRIR = clampRIRRange(s.Mesocycles[i].IsolationRIR)
+		if s.Mesocycles[i].LinearRampPercent <= 0 {
+			// Legacy mesocycles without a snapshot follow the global setting
+			// until they are recreated.
+			s.Mesocycles[i].LinearRampPercent = s.Settings.LinearRampPercent
+		}
 		HydrateTargets(&s.Mesocycles[i], s.Settings)
 	}
 }

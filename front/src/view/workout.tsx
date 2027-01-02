@@ -17,6 +17,7 @@ import {
   Weight,
   AlertTriangle,
   NotebookPen,
+  Repeat,
 } from "lucide-react";
 import type {
   Biofeedback,
@@ -904,7 +905,9 @@ export function WorkoutView({
                       </Badge>
                     ))}
                     {maintenance && (
-                      <Badge variant="secondary">Maintenance</Badge>
+                      <Badge variant="secondary" className="uppercase">
+                        Maintenance
+                      </Badge>
                     )}
                     {ex.intensityTechnique && (
                       <Badge variant="default">{ex.intensityTechnique}</Badge>
@@ -1033,6 +1036,24 @@ export function WorkoutView({
                         {ex.maintenance
                           ? "Unset maintenance"
                           : "Set maintenance"}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={() =>
+                          updateExercise(
+                            ei,
+                            (e) => {
+                              e.disableRepProgression =
+                                !e.disableRepProgression;
+                            },
+                            true,
+                          )
+                        }
+                        data-testid={`toggle-rep-progression-${ei}`}
+                      >
+                        <Repeat className="size-4" />{" "}
+                        {ex.disableRepProgression
+                          ? "Enable rep progression"
+                          : "Disable rep progression"}
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         onSelect={() =>

@@ -28,6 +28,18 @@ export const DEFAULT_ADD_REP_MAX_JUMP_PERCENTS: Record<string, number> = {
   light: 5,
 };
 
+// Linear intra-mesocycle weight ramp used by exercises with rep progression
+// disabled. Without planned rep increases the load has to carry the whole
+// progression, so the default ramp is steeper than the mesocycle's goal-derived
+// intra jump. The default lives on Settings (Settings.linearRampPercent); each
+// mesocycle snapshots the value it was created with, and the disable flag
+// itself is per exercise.
+export const DEFAULT_LINEAR_RAMP_PERCENT = 12.5;
+
+// MAX_LINEAR_RAMP_PERCENT bounds a configured ramp; anything outside
+// the valid range falls back to the default.
+export const MAX_LINEAR_RAMP_PERCENT = 100;
+
 export const DEFAULT_SETTINGS: Settings = {
   units: "lb",
   goal: "bulk",
@@ -39,6 +51,7 @@ export const DEFAULT_SETTINGS: Settings = {
   deloadWeightCut: "none",
   disableSetProgression: false,
   addRepMaxJumpPercents: { ...DEFAULT_ADD_REP_MAX_JUMP_PERCENTS },
+  linearRampPercent: DEFAULT_LINEAR_RAMP_PERCENT,
   compoundRir: { start: 3, end: 0 },
   isolationRir: { start: 3, end: 0 },
 };
@@ -70,6 +83,7 @@ export function normalizeSettings(settings?: Partial<Settings>): Settings {
     addRepMaxJumpPercents: normalizeAddRepMaxJumpPercents(
       settings?.addRepMaxJumpPercents,
     ),
+    linearRampPercent: normalizeLinearRampPercent(settings?.linearRampPercent),
     compoundRir: normalizeRirRange(settings?.compoundRir),
     isolationRir: normalizeRirRange(settings?.isolationRir),
   };
@@ -80,7 +94,17 @@ export function normalizeSettings(settings?: Partial<Settings>): Settings {
 export function normalizeState(state: State): State {
   const settings = normalizeSettings(state.settings);
   const mesocycles = state.mesocycles || [];
-  for (const meso of mesocycles) hydrateTargets(meso, settings);
+  for (const meso of mesocycles) {
+    if (
+      typeof meso.linearRampPercent !== "number" ||
+      meso.linearRampPercent <= 0
+    ) {
+      // Legacy mesocycles without a snapshot follow the global setting until
+      // they are recreated.
+      meso.linearRampPercent = settings.linearRampPercent;
+    }
+    hydrateTargets(meso, settings);
+  }
   return {
     ...state,
     schemaVersion: state.schemaVersion || SCHEMA_VERSION,
@@ -127,13 +151,18 @@ export function normalizeDeloadWeightCut(value?: string): string {
 // settings, so edits to Settings only apply to mesocycles created after the
 // change.
 export function mesoSettings(
-  m: Pick<Mesocycle, "maintenanceMuscles" | "addRepMaxJumpPercents">,
+  m: Pick<
+    Mesocycle,
+    "maintenanceMuscles" | "addRepMaxJumpPercents" | "linearRampPercent"
+  >,
   settings: Settings,
 ): Settings {
   return {
     ...settings,
     maintenanceMuscles: m.maintenanceMuscles,
     addRepMaxJumpPercents: m.addRepMaxJumpPercents,
+    // Legacy mesocycles without a snapshot follow the global setting.
+    linearRampPercent: m.linearRampPercent ?? settings.linearRampPercent,
   };
 }
 
@@ -146,6 +175,40 @@ function normalizeAddRepMaxJumpPercents(
     out[key] = clamp(percent, 0.5, 100);
   }
   return out;
+}
+
+// normalizeLinearRampPercent clamps a requested ramp, falling back
+// to the default for anything unset or out of range.
+export function normalizeLinearRampPercent(value?: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return DEFAULT_LINEAR_RAMP_PERCENT;
+  }
+  if (value <= 0 || value > MAX_LINEAR_RAMP_PERCENT) {
+    return DEFAULT_LINEAR_RAMP_PERCENT;
+  }
+  return Math.round(value * 100) / 100;
+}
+
+// exerciseRampPercent returns the intra-mesocycle ramp percent driving an
+// exercise's weekly weight ramp: the configured linear ramp from Settings when
+// rep progression is disabled, otherwise the mesocycle's goal-derived intra jump.
+export function exerciseRampPercent(
+  ex: Pick<MesoExercise, "disableRepProgression">,
+  settings: Pick<Settings, "linearRampPercent">,
+  intraJumpPercent: number,
+): number {
+  if (!ex.disableRepProgression) return intraJumpPercent;
+  return normalizeLinearRampPercent(settings.linearRampPercent);
+}
+
+// repProgressionOverride resolves a draft exercise's per-exercise progression
+// override. The keys are only written when the option is on, so default
+// exercises stay free of progression-override fields.
+function repProgressionOverride(dg: {
+  disableRepProgression?: boolean;
+}): Partial<Pick<MesoExercise, "disableRepProgression">> {
+  if (!dg.disableRepProgression) return {};
+  return { disableRepProgression: true };
 }
 
 function addRepMaxJumpPercent(settings: Settings, label: string): number {
@@ -639,19 +702,25 @@ export function isMaintenanceExercise(
 }
 
 export function targetWeightMultiplier(
-  ex: Pick<MesoExercise, "repStart" | "muscle" | "maintenance">,
+  ex: Pick<
+    MesoExercise,
+    "repStart" | "muscle" | "maintenance" | "disableRepProgression"
+  >,
   week: number,
   weeks: number,
   settings: Settings,
   intraJumpPercent = 0,
 ): number {
-  const { base, inc } = inferIntensity(ex, weeks, intraJumpPercent);
+  // Exercises with fixed reps ramp on the configured linear percentage from
+  // Settings instead of the mesocycle's goal-derived intra jump.
+  const ramp = exerciseRampPercent(ex, settings, intraJumpPercent);
+  const { base, inc } = inferIntensity(ex, weeks, ramp);
   if (isMaintenanceExercise(ex, settings)) return base;
   let mult = base;
   const effectiveWeek = progressWeek(week, weeks);
   if (effectiveWeek > 1) {
     mult = base + (effectiveWeek - 1) * inc;
-    const jump = Math.max(0, intraJumpPercent / 100);
+    const jump = Math.max(0, ramp / 100);
     if (mult > base + jump) mult = base + jump;
   }
   return mult;
@@ -723,7 +792,14 @@ export function targetReps(
   const end = ex.repEnd < start ? start : ex.repEnd;
   if (isDeloadWeek(weeks, week)) return Math.max(1, Math.floor(start / 2));
   const tw = trainingWeeks(weeks);
-  if (isMaintenanceExercise(ex, settings) || tw <= 1 || end === start)
+  // Fixed-rep exercises keep repStart for every training week; the exercise's
+  // linear ramp carries the progression on the load side.
+  if (
+    ex.disableRepProgression ||
+    isMaintenanceExercise(ex, settings) ||
+    tw <= 1 ||
+    end === start
+  )
     return start;
   const { label } = inferIntensity(ex, weeks, intraJumpPercent);
   const maxJump = addRepMaxJumpPercent(settings, label);
@@ -1133,6 +1209,7 @@ export function createMesocycleFromDraft(
       rirRangesDiffer(isolationRir, settings.isolationRir),
     maintenanceMuscles: [...settings.maintenanceMuscles],
     addRepMaxJumpPercents: { ...settings.addRepMaxJumpPercents },
+    linearRampPercent: normalizeLinearRampPercent(settings.linearRampPercent),
     notes: req.notes,
     days: draftDays.map((dd, di) => ({
       id: dd.id || uid("day"),
@@ -1192,6 +1269,7 @@ export function createMesocycleFromDraft(
               dg.weightIncrement && dg.weightIncrement > 0
                 ? dg.weightIncrement
                 : def.weightIncrement || 5,
+            ...repProgressionOverride(dg),
             weeks: [],
           } satisfies MesoExercise,
         ];
@@ -1343,6 +1421,13 @@ export function updateMesocycleFromDraft(
             typeof dg.base10rm === "number" ? dg.base10rm : prevEx.base10rm;
           prevEx.intensityTechnique = dg.intensityTechnique || "";
           prevEx.maintenance = !!dg.maintenance;
+          // Re-applying the override keeps an unchecked box from leaving a
+          // stale flag behind on an exercise that kept its identity.
+          if (dg.disableRepProgression) {
+            prevEx.disableRepProgression = true;
+          } else {
+            delete prevEx.disableRepProgression;
+          }
           if (dg.repStart && dg.repStart > 0) prevEx.repStart = dg.repStart;
           if (dg.repEnd && dg.repEnd >= prevEx.repStart) {
             prevEx.repEnd = dg.repEnd;
@@ -1413,6 +1498,7 @@ export function updateMesocycleFromDraft(
               dg.weightIncrement && dg.weightIncrement > 0
                 ? dg.weightIncrement
                 : source.weightIncrement || 5,
+            ...repProgressionOverride(dg),
             weeks: [],
           } satisfies MesoExercise,
         ];
@@ -1535,6 +1621,9 @@ export function nextMesocycle(
   // current Settings.
   next.maintenanceMuscles = [...settings.maintenanceMuscles];
   next.addRepMaxJumpPercents = { ...settings.addRepMaxJumpPercents };
+  next.linearRampPercent = normalizeLinearRampPercent(
+    settings.linearRampPercent,
+  );
 
   const prevExercises = new Map<string, MesoExercise>();
   for (const day of prev.days) {
@@ -1579,6 +1668,12 @@ export function nextMesocycle(
       ex.base10rm = progression.base10rm;
       ex.repStart = progression.repStart;
       ex.repEnd = progression.repEnd;
+      if (prevEx.disableRepProgression) {
+        // Fixed reps stay frozen between mesocycles too; only the load
+        // carries progression into the next block.
+        ex.repStart = prevEx.repStart;
+        ex.repEnd = prevEx.repEnd;
+      }
     }
   }
   hydrateTargets(next, settings);

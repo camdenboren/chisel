@@ -68,11 +68,13 @@ Intensity is inferred from starting reps rather than chosen manually:
 
 The final week of a multi-week mesocycle is a deload (`trainingWeeks = weeks - 1`). Weight targets are `base10RM × multiplier`, rounded to the exercise increment. The multiplier ramps across training weeks according to the mesocycle’s intra-mesocycle percentage (`intraJumpPercent / 100 / (trainingWeeks - 1)` per week, capped at `base + intraJumpPercent / 100`), so the configured weekly ramp is reached on the final training week. Maintenance exercises/muscles stay at the base multiplier.
 
+**Fixed-rep exercises** carry a per-exercise `disableRepProgression` flag (set in the builder; there is no mesocycle-wide switch). Reps then stay at `repStart` for every training week and the load carries the progression: that exercise ramps on the Settings `linearRampPercent` (**`Linear (%)`, default `12.5%`**; unset or out-of-range values fall back to the default) in place of the mesocycle’s intra jump, both for the weekly increment and the one-step cap. The flag is snapshotted onto the mesocycle exercise at creation and carried into the next mesocycle.
+
 **Assisted exercises** are an exercise-definition property (like `isCompound`), chosen when creating/editing an exercise or via the workout menu; the built-in assisted pullup/dip machines are pre-flagged. They mirror the algorithm: `base10RM` is the starting _assistance_ weight, week 1 starts at `base10RM`, and each training week sheds the same amount a normal lift would add (`base10RM − (multiplier − base) × base10RM`). The rep-increase cutoff compares against the relative weekly _reduction_ in assistance. A deload weight cut _doubles_ the assistance instead of halving it (less assistance is harder), and maintenance assisted exercises stay at `base10RM`.
 
 ### Reps and sets
 
-`TargetReps` computes the first-set rep target by interpolating `repStart → repEnd` with `ceil` across training weeks. Maintenance and single-week/single-rep-range exercises stay constant.
+`TargetReps` computes the first-set rep target by interpolating `repStart → repEnd` with `ceil` across training weeks. Exercises with `disableRepProgression`, maintenance, and single-week/single-rep-range exercises stay constant (the deload still halves them).
 
 `HydrateTargets` builds every week/set:
 

@@ -477,6 +477,160 @@
           3
         ]
       }
+    },
+    {
+      "name": "fixed reps ramp linearly",
+      "exercise": {
+        "id": "moderate",
+        "exerciseId": "",
+        "name": "Skull",
+        "muscle": "Triceps",
+        "equipment": "",
+        "repStart": 12,
+        "repEnd": 15,
+        "base10rm": 100,
+        "weightIncrement": 5,
+        "isCompound": false,
+        "sets": 2,
+        "weeks": [],
+        "disableRepProgression": true
+      },
+      "settings": {
+        "units": "lb",
+        "goal": "bulk",
+        "intraJumpPercents": {
+          "bulk": 7.5,
+          "cut": 5,
+          "maintenance": 0
+        },
+        "interJumpPercents": {
+          "bulk": 5,
+          "cut": 2.5,
+          "maintenance": 0
+        },
+        "maintenanceMuscles": [],
+        "theme": "dark",
+        "mesocycleWeeks": 5,
+        "deloadWeightCut": "none",
+        "addRepMaxJumpPercents": {
+          "heavy": 2.5,
+          "moderate": 2.5,
+          "light": 2.5
+        },
+        "compoundRir": {
+          "start": 3,
+          "end": 0
+        },
+        "isolationRir": {
+          "start": 3,
+          "end": 0
+        }
+      },
+      "weeks": 5,
+      "intraJumpPercent": 7.5,
+      "want": {
+        "label": "Moderate",
+        "baseMultiplier": 0.65,
+        "weeklyIncrement": 0.041666666666666664,
+        "weights": [
+          65,
+          70,
+          75,
+          80,
+          65
+        ],
+        "reps": [
+          12,
+          12,
+          12,
+          12,
+          6
+        ],
+        "rirs": [
+          3,
+          2,
+          1,
+          0,
+          3
+        ]
+      }
+    },
+    {
+      "name": "fixed reps default to the 12.5 ramp",
+      "exercise": {
+        "id": "moderate",
+        "exerciseId": "",
+        "name": "Skull",
+        "muscle": "Triceps",
+        "equipment": "",
+        "repStart": 12,
+        "repEnd": 15,
+        "base10rm": 100,
+        "weightIncrement": 5,
+        "isCompound": false,
+        "sets": 2,
+        "weeks": [],
+        "disableRepProgression": true
+      },
+      "settings": {
+        "units": "lb",
+        "goal": "bulk",
+        "intraJumpPercents": {
+          "bulk": 7.5,
+          "cut": 5,
+          "maintenance": 0
+        },
+        "interJumpPercents": {
+          "bulk": 5,
+          "cut": 2.5,
+          "maintenance": 0
+        },
+        "maintenanceMuscles": [],
+        "theme": "dark",
+        "mesocycleWeeks": 5,
+        "deloadWeightCut": "none",
+        "addRepMaxJumpPercents": {
+          "heavy": 2.5,
+          "moderate": 2.5,
+          "light": 2.5
+        },
+        "compoundRir": {
+          "start": 3,
+          "end": 0
+        },
+        "isolationRir": {
+          "start": 3,
+          "end": 0
+        }
+      },
+      "weeks": 5,
+      "intraJumpPercent": 7.5,
+      "want": {
+        "label": "Moderate",
+        "baseMultiplier": 0.65,
+        "weeklyIncrement": 0.041666666666666664,
+        "weights": [
+          65,
+          70,
+          75,
+          80,
+          65
+        ],
+        "reps": [
+          12,
+          12,
+          12,
+          12,
+          6
+        ],
+        "rirs": [
+          3,
+          2,
+          1,
+          0,
+          3
+        ]
+      }
     }
   ],
   "hydrate": {

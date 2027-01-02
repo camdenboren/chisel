@@ -35,6 +35,7 @@ export function templateToDraftDays(
         intensityTechnique: g.intensityTechnique || "",
         maintenance: g.maintenance || false,
         assisted: g.assisted || false,
+        disableRepProgression: !!g.disableRepProgression,
       };
     }),
   }));
@@ -59,6 +60,7 @@ export function mesocycleToDraftDays(meso: Mesocycle): DraftDay[] {
       intensityTechnique: ex.intensityTechnique || "",
       maintenance: !!ex.maintenance,
       assisted: !!ex.assisted,
+      disableRepProgression: !!ex.disableRepProgression,
     })),
   }));
 }

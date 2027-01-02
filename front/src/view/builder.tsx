@@ -671,6 +671,20 @@ export function BuilderView({
                     />
                     Keep this exercise at maintenance
                   </label>
+                  {/* Per-exercise progression override: fixed reps for the whole
+                      mesocycle, with the Settings linear load ramp standing in
+                      for the missing rep progressions. */}
+                  <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <Checkbox
+                      checked={!!group.disableRepProgression}
+                      disabled={group.maintenance}
+                      onCheckedChange={(v) =>
+                        updateGroup(di, gi, { disableRepProgression: !!v })
+                      }
+                      data-testid={`builder-fixed-reps-${di}-${gi}`}
+                    />
+                    Disable rep progression for this exercise
+                  </label>
                 </div>
               );
             })}

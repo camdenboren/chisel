@@ -59,6 +59,10 @@ type TemplateMuscleGroup struct {
 	IntensityTechnique string  `json:"intensityTechnique,omitempty"`
 	Maintenance        bool    `json:"maintenance,omitempty"`
 	Assisted           bool    `json:"assisted,omitempty"`
+	// DisableRepProgression is the per-exercise progression override carried
+	// from a template or draft into a mesocycle: fixed reps, with the Settings
+	// linear ramp carrying the progression.
+	DisableRepProgression bool `json:"disableRepProgression,omitempty"`
 }
 
 type Mesocycle struct {
@@ -99,8 +103,13 @@ type Mesocycle struct {
 	// taken when the mesocycle is created. Later edits to Settings only
 	// apply to new mesocycles.
 	AddRepMaxJumpPercents map[string]float64 `json:"addRepMaxJumpPercents"`
-	Notes                 string             `json:"notes,omitempty"`
-	Days                  []MesoDay          `json:"days"`
+	// LinearRampPercent is a snapshot of Settings.LinearRampPercent taken when
+	// the mesocycle is created. Exercises with rep progression disabled ramp
+	// on it instead of the goal-derived intra jump. Later edits to Settings
+	// only apply to new mesocycles.
+	LinearRampPercent float64   `json:"linearRampPercent"`
+	Notes             string    `json:"notes,omitempty"`
+	Days              []MesoDay `json:"days"`
 }
 
 type MesoDay struct {
@@ -112,28 +121,34 @@ type MesoDay struct {
 }
 
 type MesoExercise struct {
-	ID                  string         `json:"id"`
-	ExerciseID          string         `json:"exerciseId"`
-	Name                string         `json:"name"`
-	Muscle              string         `json:"muscle"`
-	SecondaryMuscles    []string       `json:"secondaryMuscles,omitempty"`
-	Equipment           string         `json:"equipment"`
-	VideoURL            string         `json:"videoUrl,omitempty"`
-	RepStart            int            `json:"repStart"`
-	RepEnd              int            `json:"repEnd"`
-	Base10RM            float64        `json:"base10rm"`
-	WeightIncrement     float64        `json:"weightIncrement"`
-	IsCompound          bool           `json:"isCompound"`
-	RIRStart            int            `json:"rirStart,omitempty"`
-	RIREnd              int            `json:"rirEnd,omitempty"`
-	IntensityTechnique  string         `json:"intensityTechnique,omitempty"`
-	Maintenance         bool           `json:"maintenance,omitempty"`
-	Assisted            bool           `json:"assisted,omitempty"`
-	Sets                int            `json:"sets"`
-	Notes               string         `json:"notes,omitempty"`
-	IntensityLabel      string         `json:"intensityLabel,omitempty"`
-	IntensityMultiplier float64        `json:"intensityMultiplier,omitempty"`
-	Weeks               []ExerciseWeek `json:"weeks"`
+	ID                 string   `json:"id"`
+	ExerciseID         string   `json:"exerciseId"`
+	Name               string   `json:"name"`
+	Muscle             string   `json:"muscle"`
+	SecondaryMuscles   []string `json:"secondaryMuscles,omitempty"`
+	Equipment          string   `json:"equipment"`
+	VideoURL           string   `json:"videoUrl,omitempty"`
+	RepStart           int      `json:"repStart"`
+	RepEnd             int      `json:"repEnd"`
+	Base10RM           float64  `json:"base10rm"`
+	WeightIncrement    float64  `json:"weightIncrement"`
+	IsCompound         bool     `json:"isCompound"`
+	RIRStart           int      `json:"rirStart,omitempty"`
+	RIREnd             int      `json:"rirEnd,omitempty"`
+	IntensityTechnique string   `json:"intensityTechnique,omitempty"`
+	Maintenance        bool     `json:"maintenance,omitempty"`
+	Assisted           bool     `json:"assisted,omitempty"`
+	Sets               int      `json:"sets"`
+	Notes              string   `json:"notes,omitempty"`
+	// DisableRepProgression keeps this exercise's reps fixed for the whole
+	// mesocycle. The load then carries the progression, so the weekly ramp uses
+	// the Settings linear ramp percent instead of the mesocycle's goal-derived
+	// intra jump percent. The flag is per-exercise only; there is no
+	// mesocycle-wide switch.
+	DisableRepProgression bool           `json:"disableRepProgression,omitempty"`
+	IntensityLabel        string         `json:"intensityLabel,omitempty"`
+	IntensityMultiplier   float64        `json:"intensityMultiplier,omitempty"`
+	Weeks                 []ExerciseWeek `json:"weeks"`
 }
 
 type ExerciseWeek struct {
@@ -184,8 +199,12 @@ type Settings struct {
 	// DisableSetProgression is the default for new mesocycles.
 	DisableSetProgression bool               `json:"disableSetProgression"`
 	AddRepMaxJumpPercents map[string]float64 `json:"addRepMaxJumpPercents"`
-	CompoundRIR           RIRRange           `json:"compoundRir"`
-	IsolationRIR          RIRRange           `json:"isolationRir"`
+	// LinearRampPercent is the linear intra-mesocycle weight ramp applied to
+	// exercises with rep progression disabled, in place of the goal-derived
+	// intra jump (default 12.5%).
+	LinearRampPercent float64  `json:"linearRampPercent"`
+	CompoundRIR       RIRRange `json:"compoundRir"`
+	IsolationRIR      RIRRange `json:"isolationRir"`
 }
 
 const currentSchemaVersion = 1
@@ -218,6 +237,7 @@ func DefaultSettings() Settings {
 		MesocycleWeeks:        5,
 		DeloadWeightCut:       "none",
 		AddRepMaxJumpPercents: DefaultAddRepMaxJumpPercents(),
+		LinearRampPercent:     DefaultLinearRampPercent,
 		CompoundRIR:           RIRRange{Start: 3, End: 0},
 		IsolationRIR:          RIRRange{Start: 3, End: 0},
 	}

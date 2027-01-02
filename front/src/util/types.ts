@@ -38,6 +38,8 @@ export interface TemplateMuscleGroup {
   intensityTechnique?: string;
   maintenance?: boolean;
   assisted?: boolean;
+  /** Fixed reps for the whole mesocycle; the load ramp carries progression. */
+  disableRepProgression?: boolean;
 }
 
 export interface TemplateDay {
@@ -109,6 +111,13 @@ export interface MesoExercise {
   assisted?: boolean;
   sets: number;
   notes?: string;
+  /**
+   * Per-exercise override: keeps this exercise's reps fixed for the whole
+   * mesocycle. The load then carries the progression, so the weekly ramp uses
+   * the Settings `linearRampPercent` instead of the mesocycle's goal-derived
+   * intra jump. There is no mesocycle-wide switch for it.
+   */
+  disableRepProgression?: boolean;
   intensityLabel?: string;
   intensityMultiplier?: number;
   weeks: ExerciseWeek[];
@@ -157,6 +166,13 @@ export interface Mesocycle {
   maintenanceMuscles: string[];
   /** Snapshot of Settings.addRepMaxJumpPercents at mesocycle creation. */
   addRepMaxJumpPercents: Record<string, number>;
+  /**
+   * Snapshot of Settings.linearRampPercent at mesocycle creation; exercises
+   * with rep progression disabled ramp on it instead of the goal-derived
+   * intra jump. Later Settings edits only apply to new mesocycles. Legacy
+   * mesocycles without it follow the global setting.
+   */
+  linearRampPercent?: number;
   notes?: string;
   days: MesoDay[];
 }
@@ -179,6 +195,11 @@ export interface Settings {
   /** Default for new mesocycles: disable set progression. */
   disableSetProgression?: boolean;
   addRepMaxJumpPercents: Record<string, number>;
+  /**
+   * Linear intra-mesocycle weight ramp used by exercises with rep progression
+   * disabled, in place of the goal-derived intra jump (default 12.5%).
+   */
+  linearRampPercent: number;
   compoundRir: RIRRange;
   isolationRir: RIRRange;
 }
@@ -214,6 +235,8 @@ export interface DraftMuscleGroup {
   intensityTechnique?: string;
   maintenance?: boolean;
   assisted?: boolean;
+  /** Fixed reps for the whole mesocycle; the load ramp carries progression. */
+  disableRepProgression?: boolean;
 }
 
 export interface DraftDay {

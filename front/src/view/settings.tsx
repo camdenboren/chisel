@@ -5,7 +5,11 @@ import * as React from "react";
 import { LogOut, Save } from "lucide-react";
 import type { Settings, User } from "@/util/types";
 import { MUSCLE_GROUPS } from "@/util/types";
-import { DEFAULT_ADD_REP_MAX_JUMP_PERCENTS } from "@/util/progression";
+import {
+  DEFAULT_ADD_REP_MAX_JUMP_PERCENTS,
+  DEFAULT_LINEAR_RAMP_PERCENT,
+  MAX_LINEAR_RAMP_PERCENT,
+} from "@/util/progression";
 import { Button } from "@/comp/ui/button";
 import { Input } from "@/comp/ui/input";
 import { NumberInput } from "@/comp/ui/number-input";
@@ -286,9 +290,11 @@ export function SettingsView({
               <CardTitle className="text-base">Intra-mesocycle jumps</CardTitle>
               <CardDescription>
                 Weekly starting-load ramp within a mesocycle for each goal.
+                Exercises with rep progression disabled ramp linearly by the
+                Linear (%) value instead of their goal&apos;s intra jump.
               </CardDescription>
             </CardHeader>
-            <CardContent className="grid gap-3 px-4 sm:grid-cols-3">
+            <CardContent className="grid gap-3 px-4 sm:grid-cols-4">
               {[
                 ["bulk", "Bulk"],
                 ["cut", "Cut"],
@@ -312,6 +318,19 @@ export function SettingsView({
                   />
                 </div>
               ))}
+              <div className="space-y-1.5">
+                <Label>Linear (%)</Label>
+                <NumberInput
+                  min={0.5}
+                  max={MAX_LINEAR_RAMP_PERCENT}
+                  step={0.5}
+                  value={draft.linearRampPercent ?? DEFAULT_LINEAR_RAMP_PERCENT}
+                  onChange={(value) =>
+                    setDraft({ ...draft, linearRampPercent: value })
+                  }
+                  data-testid="settings-linear-ramp"
+                />
+              </div>
             </CardContent>
           </Card>
 

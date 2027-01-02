@@ -64,6 +64,7 @@ const sample = {
               intensityTechnique: "Dropset",
               maintenance: false,
               assisted: false,
+              disableRepProgression: false,
             },
           ],
         },
@@ -93,6 +94,7 @@ const sample = {
       customRir: true,
       maintenanceMuscles: [],
       addRepMaxJumpPercents: { heavy: 5, moderate: 5, light: 5 },
+      linearRampPercent: 12.5,
       notes: "Block notes",
       days: [
         {
@@ -114,6 +116,7 @@ const sample = {
               intensityTechnique: "Rest-pause",
               maintenance: false,
               assisted: false,
+              disableRepProgression: false,
             },
           ],
           exercises: [
@@ -137,6 +140,7 @@ const sample = {
               assisted: false,
               sets: 2,
               notes: "Exercise notes",
+              disableRepProgression: false,
               intensityLabel: "Heavy",
               intensityMultiplier: 0.95,
               weeks: [
@@ -184,6 +188,7 @@ const sample = {
     mesocycleWeeks: 5,
     deloadWeightCut: "none",
     disableSetProgression: false,
+    linearRampPercent: 12.5,
     addRepMaxJumpPercents: { heavy: 5, moderate: 5, light: 5 },
     compoundRir: { start: 3, end: 0 },
     isolationRir: { start: 3, end: 0 },

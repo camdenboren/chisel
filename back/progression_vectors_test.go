@@ -198,7 +198,9 @@ func TestProgressionVectors(t *testing.T) {
 	t.Run("targets", func(t *testing.T) {
 		for _, tc := range fixture.Targets {
 			t.Run(tc.Name, func(t *testing.T) {
-				label, base, inc := InferIntensity(tc.Exercise, tc.Weeks, tc.IntraJumpPercent)
+				// Exercises with rep progression disabled ramp on the Settings
+				// linear percent, so the expected increment follows that ramp too.
+				label, base, inc := InferIntensity(tc.Exercise, tc.Weeks, exerciseRampPercent(tc.Exercise, tc.Settings, tc.IntraJumpPercent))
 				got := vectorTargetWant{
 					Label:           label,
 					BaseMultiplier:  base,

@@ -1172,3 +1172,150 @@ func TestIncompleteFeedbackNeverAdjustsSets(t *testing.T) {
 		t.Fatalf("incomplete feedback changed next mesocycle sets = %d, want %d", got, bench.Sets)
 	}
 }
+
+// Per exercise (never mesocycle-wide): disabling rep progression keeps the reps
+// flat for the whole mesocycle and swaps the mesocycle's goal-derived intra jump
+// for the Settings linear ramp, which defaults to 12.5%.
+func TestDisableRepProgressionUsesLinearLoadRamp(t *testing.T) {
+	state := DefaultState()
+	settings := state.Settings
+	fixed := MesoExercise{
+		ID: "fixed", Name: "Skullcrusher", Muscle: "Triceps",
+		RepStart: 12, RepEnd: 15, Base10RM: 100, WeightIncrement: 5,
+		DisableRepProgression: true,
+	}
+	plain := fixed
+	plain.DisableRepProgression = false
+
+	wantWeights := []float64{65, 70, 75, 80, 65}
+	for week := 1; week <= 5; week++ {
+		if got := TargetWeight(fixed, week, 5, settings, 7.5); got != wantWeights[week-1] {
+			t.Fatalf("week %d weight = %v, want %v (12.5%% linear ramp, not the 7.5%% mesocycle jump)", week, got, wantWeights[week-1])
+		}
+		wantReps := 12
+		if week == 5 {
+			wantReps = 6 // the deload still halves the fixed reps
+		}
+		if got := TargetReps(fixed, week, 5, settings, 7.5); got != wantReps {
+			t.Fatalf("week %d reps = %d, want %d", week, got, wantReps)
+		}
+	}
+	// The same exercise without the option still progresses reps.
+	if got := TargetReps(plain, 3, 5, settings, 7.5); got == 12 {
+		t.Fatalf("week 3 reps = 12 without the option; the flag should be what freezes them")
+	}
+	// The ramp comes from Settings: an exercise whose rep progression is
+	// still on ignores it.
+	if got := exerciseRampPercent(plain, settings, 7.5); got != 7.5 {
+		t.Fatalf("ramp = %v, want the mesocycle's 7.5 while rep progression is on", got)
+	}
+}
+
+func TestLinearRampPercentDefaultsAndNormalization(t *testing.T) {
+	for _, value := range []float64{0, -5, 250} {
+		settings := DefaultState().Settings
+		settings.LinearRampPercent = value
+		ex := MesoExercise{DisableRepProgression: true}
+		if got := exerciseRampPercent(ex, settings, 7.5); got != DefaultLinearRampPercent {
+			t.Fatalf("ramp for %v = %v, want the %v default", value, got, DefaultLinearRampPercent)
+		}
+		if got := normalizeLinearRampPercent(value); got != DefaultLinearRampPercent {
+			t.Fatalf("normalized %v = %v, want the %v default", value, got, DefaultLinearRampPercent)
+		}
+	}
+	settings := DefaultState().Settings
+	settings.LinearRampPercent = 20
+	ex := MesoExercise{DisableRepProgression: true}
+	if got := exerciseRampPercent(ex, settings, 7.5); got != 20 {
+		t.Fatalf("ramp = %v, want the configured 20", got)
+	}
+	if got := normalizeLinearRampPercent(12.567); got != 12.57 {
+		t.Fatalf("normalized 12.567 = %v, want 12.57", got)
+	}
+}
+
+// The builder's per-exercise override lands on the mesocycle exercise and its
+// snapshot survives into the generated next mesocycle.
+func TestDisableRepProgressionFlowsFromDraftToMesocycle(t *testing.T) {
+	state := DefaultState()
+	m := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name: "Fixed reps", Goal: "bulk", Units: "lb", Weeks: 5,
+		Days: []DraftDay{{Name: "Monday", MuscleGroups: []DraftMuscleGroup{
+			{Muscle: "Triceps", ExerciseID: "barbell-skullcrusher", Sets: 2, Base10RM: 100, WeightIncrement: 5, RepStart: 12, RepEnd: 15, DisableRepProgression: true},
+		}}},
+	}, state)
+	ex := m.Days[0].Exercises[0]
+	if !ex.DisableRepProgression {
+		t.Fatalf("draft override should carry into the mesocycle exercise")
+	}
+	if len(m.Days[0].MuscleGroups) != 1 || !m.Days[0].MuscleGroups[0].DisableRepProgression {
+		t.Fatalf("draft muscle group should keep the override for the builder")
+	}
+	wantWeights := []float64{65, 70, 75, 80, 65}
+	wantReps := []int{12, 12, 12, 12, 6}
+	for i := range ex.Weeks {
+		if got := ex.Weeks[i].Sets[0].TargetWeight; got != wantWeights[i] {
+			t.Fatalf("week %d target weight = %v, want %v", i+1, got, wantWeights[i])
+		}
+		if got := ex.Weeks[i].Sets[0].TargetReps; got != wantReps[i] {
+			t.Fatalf("week %d target reps = %d, want %d", i+1, got, wantReps[i])
+		}
+	}
+	next := NextMesocycle(m, state.Settings)
+	if !next.Days[0].Exercises[0].DisableRepProgression {
+		t.Fatalf("next mesocycle should keep the per-exercise override")
+	}
+}
+
+// The linear ramp is snapshotted onto the mesocycle at creation, so editing
+// Settings.LinearRampPercent only affects mesocycles created after the change.
+func TestLinearRampPercentIsSnapshottedAtCreation(t *testing.T) {
+	state := DefaultState()
+	m := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name: "Fixed reps", Goal: "bulk", Units: "lb", Weeks: 5,
+		Days: []DraftDay{{Name: "Monday", MuscleGroups: []DraftMuscleGroup{
+			{Muscle: "Triceps", ExerciseID: "barbell-skullcrusher", Sets: 2, Base10RM: 100, WeightIncrement: 5, RepStart: 12, RepEnd: 15, DisableRepProgression: true},
+		}}},
+	}, state)
+	if m.LinearRampPercent != DefaultLinearRampPercent {
+		t.Fatalf("mesocycle ramp = %v, want the %v snapshot", m.LinearRampPercent, DefaultLinearRampPercent)
+	}
+
+	// Editing the global setting does not retarget the in-flight mesocycle.
+	edited := state
+	edited.Settings.LinearRampPercent = 20
+	ex := m.Days[0].Exercises[0]
+	if got := TargetWeight(ex, 2, 5, mesoSettings(&m, edited.Settings), m.IntraJumpPercent); got != 70 {
+		t.Fatalf("week 2 weight = %v, want 70 from the snapshotted 12.5%% ramp", got)
+	}
+
+	// The next mesocycle snapshots the edited setting instead.
+	next := NextMesocycle(m, edited.Settings)
+	if next.LinearRampPercent != 20 {
+		t.Fatalf("next mesocycle ramp = %v, want the edited 20", next.LinearRampPercent)
+	}
+	if got := TargetWeight(next.Days[0].Exercises[0], 2, 5, mesoSettings(&next, edited.Settings), next.IntraJumpPercent); got == 70 {
+		t.Fatalf("next mesocycle week 2 weight = %v, want the edited 20%% ramp to differ from the 12.5%% default", got)
+	}
+}
+
+// Fixed-rep exercises keep their frozen reps between mesocycles too: only the
+// load carries inter-block progression.
+func TestDisableRepProgressionKeepsRepsFrozenBetweenMesocycles(t *testing.T) {
+	state := DefaultState()
+	m := CreateMesocycleFromDraft(CreateMesocycleRequest{
+		Name: "Fixed reps", Goal: "bulk", Units: "lb", Weeks: 5,
+		Days: []DraftDay{{Name: "Monday", MuscleGroups: []DraftMuscleGroup{
+			{Muscle: "Triceps", ExerciseID: "barbell-skullcrusher", Sets: 2, Base10RM: 100, WeightIncrement: 5, RepStart: 12, RepEnd: 15, DisableRepProgression: true},
+		}}},
+	}, state)
+	ex := m.Days[0].Exercises[0]
+	next := NextMesocycle(m, state.Settings)
+	nextEx := next.Days[0].Exercises[0]
+	if nextEx.RepStart != ex.RepStart || nextEx.RepEnd != ex.RepEnd {
+		t.Fatalf("next mesocycle reps = %d-%d, want the frozen %d-%d", nextEx.RepStart, nextEx.RepEnd, ex.RepStart, ex.RepEnd)
+	}
+	if nextEx.Base10RM <= ex.Base10RM {
+		t.Fatalf("next mesocycle base10rm = %v, want progression from %v", nextEx.Base10RM, ex.Base10RM)
+	}
+}

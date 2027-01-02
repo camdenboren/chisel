@@ -369,6 +369,37 @@ func InferIntensity(ex MesoExercise, weeks int, intraJumpPercent float64) (label
 	return
 }
 
+// DefaultLinearRampPercent is the intra-mesocycle weight ramp used by
+// exercises with rep progression disabled. Without planned rep increases the
+// load has to carry the whole progression, so the default ramp is steeper than
+// the mesocycle's goal-derived intra jump. The default lives on Settings
+// (Settings.LinearRampPercent); each mesocycle snapshots the value it was
+// created with, and the disable flag itself is per exercise.
+const DefaultLinearRampPercent = 12.5
+
+// maxLinearRampPercent bounds a configured ramp; anything outside the valid
+// range falls back to the default.
+const maxLinearRampPercent = 100
+
+// normalizeLinearRampPercent clamps a requested ramp, falling back to the
+// default for anything unset or out of range.
+func normalizeLinearRampPercent(value float64) float64 {
+	if !(value > 0) || value > maxLinearRampPercent {
+		return DefaultLinearRampPercent
+	}
+	return math.Round(value*100) / 100
+}
+
+// exerciseRampPercent returns the intra-mesocycle ramp percent driving an
+// exercise's weekly weight ramp: the Settings linear ramp when rep progression
+// is disabled, otherwise the mesocycle's goal-derived intra jump.
+func exerciseRampPercent(ex MesoExercise, settings Settings, intraJumpPercent float64) float64 {
+	if !ex.DisableRepProgression {
+		return intraJumpPercent
+	}
+	return normalizeLinearRampPercent(settings.LinearRampPercent)
+}
+
 func repDropPerSet(label string) int {
 	switch label {
 	case "Heavy":
@@ -394,6 +425,7 @@ func mesoSettings(m *Mesocycle, base Settings) Settings {
 	}
 	out.MaintenanceMuscles = m.MaintenanceMuscles
 	out.AddRepMaxJumpPercents = m.AddRepMaxJumpPercents
+	out.LinearRampPercent = m.LinearRampPercent
 	return out
 }
 
@@ -430,7 +462,10 @@ func roundToIncrement(value, increment float64) float64 {
 }
 
 func TargetWeight(ex MesoExercise, week, weeks int, settings Settings, intraJumpPercent float64) float64 {
-	_, base, inc := InferIntensity(ex, weeks, intraJumpPercent)
+	// Exercises with fixed reps ramp on the Settings linear percentage instead
+	// of the mesocycle's goal-derived intra jump.
+	ramp := exerciseRampPercent(ex, settings, intraJumpPercent)
+	_, base, inc := InferIntensity(ex, weeks, ramp)
 	if ex.Maintenance || settings.IsMaintenanceMuscle(ex.Muscle) {
 		if ex.Assisted {
 			// Assistance stays where the user set it; there is nothing to ramp.
@@ -442,7 +477,7 @@ func TargetWeight(ex MesoExercise, week, weeks int, settings Settings, intraJump
 	effectiveWeek := progressWeek(week, weeks)
 	if effectiveWeek > 1 {
 		mult = base + float64(effectiveWeek-1)*inc
-		jump := max(0.0, intraJumpPercent/100)
+		jump := max(0.0, ramp/100)
 		// cap at one progression step above the base multiplier
 		if mult > base+jump {
 			mult = base + jump
@@ -544,7 +579,9 @@ func TargetReps(ex MesoExercise, week, weeks int, settings Settings, intraJumpPe
 		return max(1, start/2)
 	}
 	tw := trainingWeeks(weeks)
-	if ex.Maintenance || settings.IsMaintenanceMuscle(ex.Muscle) || tw <= 1 || end == start {
+	if ex.DisableRepProgression || ex.Maintenance || settings.IsMaintenanceMuscle(ex.Muscle) || tw <= 1 || end == start {
+		// Fixed-rep exercises keep repStart for every training week; the
+		// exercise's linear ramp carries the progression on the load side.
 		return start
 	}
 	label, _, _ := InferIntensity(ex, weeks, intraJumpPercent)
@@ -807,6 +844,9 @@ type DraftMuscleGroup struct {
 	IntensityTechnique string  `json:"intensityTechnique,omitempty"`
 	Maintenance        bool    `json:"maintenance,omitempty"`
 	Assisted           bool    `json:"assisted,omitempty"`
+	// DisableRepProgression is per-exercise: the builder sets it on the draft
+	// muscle group and it lands on the mesocycle's exercise.
+	DisableRepProgression bool `json:"disableRepProgression,omitempty"`
 }
 
 type DraftDay struct {
@@ -943,6 +983,7 @@ func CreateMesocycleFromDraft(req CreateMesocycleRequest, state State) Mesocycle
 		CustomRIR:             rirRangesDiffer(compoundRIR, settingsCompoundRIR) || rirRangesDiffer(isolationRIR, settingsIsolationRIR),
 		MaintenanceMuscles:    cloneStringSlice(state.Settings.MaintenanceMuscles),
 		AddRepMaxJumpPercents: cloneFloatMap(state.Settings.AddRepMaxJumpPercents),
+		LinearRampPercent:     normalizeLinearRampPercent(state.Settings.LinearRampPercent),
 		Notes:                 req.Notes,
 		CurrentWeek:           1,
 		CurrentDay:            0,
@@ -967,17 +1008,18 @@ func CreateMesocycleFromDraft(req CreateMesocycleRequest, state State) Mesocycle
 		}
 		for _, dg := range dd.MuscleGroups {
 			day.MuscleGroups = append(day.MuscleGroups, TemplateMuscleGroup{
-				ID:              dg.ID,
-				Muscle:          dg.Muscle,
-				Secondary:       dg.Secondary,
-				ExerciseID:      dg.ExerciseID,
-				ExerciseName:    dg.ExerciseName,
-				Sets:            dg.Sets,
-				RepStart:        dg.RepStart,
-				RepEnd:          dg.RepEnd,
-				Base10RM:        dg.Base10RM,
-				WeightIncrement: dg.WeightIncrement,
-				Assisted:        dg.Assisted,
+				ID:                    dg.ID,
+				Muscle:                dg.Muscle,
+				Secondary:             dg.Secondary,
+				ExerciseID:            dg.ExerciseID,
+				ExerciseName:          dg.ExerciseName,
+				Sets:                  dg.Sets,
+				RepStart:              dg.RepStart,
+				RepEnd:                dg.RepEnd,
+				Base10RM:              dg.Base10RM,
+				WeightIncrement:       dg.WeightIncrement,
+				Assisted:              dg.Assisted,
+				DisableRepProgression: dg.DisableRepProgression,
 			})
 			if strings.TrimSpace(dg.ExerciseID) == "" && strings.TrimSpace(dg.ExerciseName) == "" {
 				continue
@@ -1032,24 +1074,25 @@ func CreateMesocycleFromDraft(req CreateMesocycleRequest, state State) Mesocycle
 				repEnd = repStart + 3
 			}
 			me := MesoExercise{
-				ID:                 newID("mex"),
-				ExerciseID:         def.ID,
-				Name:               def.Name,
-				Muscle:             def.Muscle,
-				SecondaryMuscles:   def.SecondaryMuscles,
-				Equipment:          def.Equipment,
-				VideoURL:           def.VideoURL,
-				RepStart:           repStart,
-				RepEnd:             repEnd,
-				Base10RM:           base10RM,
-				WeightIncrement:    increment,
-				IsCompound:         def.IsCompound,
-				RIRStart:           rir.Start,
-				RIREnd:             rir.End,
-				IntensityTechnique: dg.IntensityTechnique,
-				Maintenance:        dg.Maintenance,
-				Assisted:           dg.Assisted || def.Assisted,
-				Sets:               sets,
+				ID:                    newID("mex"),
+				ExerciseID:            def.ID,
+				Name:                  def.Name,
+				Muscle:                def.Muscle,
+				SecondaryMuscles:      def.SecondaryMuscles,
+				Equipment:             def.Equipment,
+				VideoURL:              def.VideoURL,
+				RepStart:              repStart,
+				RepEnd:                repEnd,
+				Base10RM:              base10RM,
+				WeightIncrement:       increment,
+				IsCompound:            def.IsCompound,
+				RIRStart:              rir.Start,
+				RIREnd:                rir.End,
+				IntensityTechnique:    dg.IntensityTechnique,
+				Maintenance:           dg.Maintenance,
+				Assisted:              dg.Assisted || def.Assisted,
+				Sets:                  sets,
+				DisableRepProgression: dg.DisableRepProgression,
 			}
 			if me.Muscle == "" {
 				me.Muscle = dg.Muscle
@@ -1156,10 +1199,11 @@ func NextMesocycle(prev Mesocycle, settings Settings) Mesocycle {
 	next.CompoundRIR = prev.CompoundRIR
 	next.IsolationRIR = prev.IsolationRIR
 	// The next mesocycle is a new one: settings-derived defaults (maintenance
-	// muscles, rep-progression jump cutoffs) are snapshotted fresh from the
-	// current Settings.
+	// muscles, rep-progression jump cutoffs, linear ramp) are snapshotted fresh
+	// from the current Settings.
 	next.MaintenanceMuscles = cloneStringSlice(settings.MaintenanceMuscles)
 	next.AddRepMaxJumpPercents = cloneFloatMap(settings.AddRepMaxJumpPercents)
+	next.LinearRampPercent = normalizeLinearRampPercent(settings.LinearRampPercent)
 	next.Days = make([]MesoDay, len(prev.Days))
 	for di := range prev.Days {
 		pd := prev.Days[di]
@@ -1192,6 +1236,11 @@ func NextMesocycle(prev Mesocycle, settings Settings) Mesocycle {
 
 				// Starting weight / rep progression.
 				ne.Base10RM, ne.RepStart, ne.RepEnd = nextProgressionTargets(pe, jump)
+				if pe.DisableRepProgression {
+					// Fixed reps stay frozen between mesocycles too; only the
+					// load carries progression into the next block.
+					ne.RepStart, ne.RepEnd = pe.RepStart, pe.RepEnd
+				}
 			}
 			nd.Exercises[ei] = ne
 		}
